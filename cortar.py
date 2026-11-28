@@ -774,8 +774,8 @@ def main() -> None:
     ap.add_argument("sumula", type=Path, help="arquivo .json exportado pelo app")
     ap.add_argument("videos", type=Path, nargs="+", help="vídeo(s) do jogo, na ordem")
     ap.add_argument("--saida", type=Path, help="pasta de saída (padrão: highlights/<jogo>)")
-    ap.add_argument("--pre", type=float, default=12.0, help="segundos antes do toque do mesário (padrão 12)")
-    ap.add_argument("--pos", type=float, default=3.0, help="segundos depois do toque (padrão 3)")
+    ap.add_argument("--pre", type=float, default=18.0, help="segundos antes do toque do mesário (padrão 18)")
+    ap.add_argument("--pos", type=float, default=5.0, help="segundos depois do toque (padrão 5)")
     ap.add_argument("--ancora", help="tempo no vídeo (MM:SS) do 'Início do jogo', se o QR não foi filmado")
     ap.add_argument("--varrer", type=float, default=180.0,
                     help="segundos do início e do fim de cada vídeo em que procurar o QR (padrão 180)")

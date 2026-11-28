@@ -1,4 +1,4 @@
-import { Clapperboard, Flame, Goal, Timer, Volleyball } from "lucide-react";
+import { Clapperboard, Flame, Goal, Timer, Volleyball, Wand2 } from "lucide-react";
 import { motion } from "motion/react";
 import { useState } from "react";
 import { type ConfigTime, criarJogo, montarJogadores, siglasDosTimes } from "@/lib/store";
@@ -196,6 +196,26 @@ function CampoTime({
           {id}
         </span>
         <span className="font-display text-xl">Time {id}</span>
+        {/* Para testar rápido: "Time 1"/"Time 2" com jogadores A, B, C… (o primeiro é capitão; 2 reservas). */}
+        <button
+          type="button"
+          onClick={() => {
+            const qtd = titulares + 2;
+            onMudar({
+              ...valor,
+              nome: `Time ${id === "A" ? 1 : 2}`,
+              sigla: "",
+              jogadores: Array.from({ length: qtd }, (_, i) => ({
+                ...novaLinha(String(i + 1), "ABCDEFGHIJ"[i]),
+                capitao: i === 0,
+                reserva: i >= titulares,
+              })),
+            });
+          }}
+          className="chanfro chanfro-sm ml-auto flex h-9 items-center gap-1.5 bg-secondary px-3 font-display-reta text-[11px] text-muted-foreground"
+        >
+          <Wand2 className="h-3.5 w-3.5" /> Preencher teste
+        </button>
       </div>
       <div className="grid grid-cols-[minmax(0,1fr)_88px] gap-2">
         <label className="flex flex-col gap-1">

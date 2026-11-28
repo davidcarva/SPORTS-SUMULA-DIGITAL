@@ -192,7 +192,7 @@ Os clipes e a galeria (`index.html`) ficam em `highlights/<jogo>/`.
 
 | Opção | Efeito |
 |---|---|
-| `--pre 12 --pos 3` | Segundos antes e depois do toque do mesário. |
+| `--pre 18 --pos 5` | Segundos antes e depois do toque do mesário (padrão: 23 s por clipe). |
 | `--ancora 1:23` | Sem QR e sem horário no vídeo: diz em que tempo do vídeo foi o "Início do jogo". |
 | `--varrer-tudo` | Vai direto para a busca do QR no vídeo inteiro. |
 | `--copiar` | Corta sem recodificar. É mais rápido, mas o clipe começa no quadro-chave anterior. |

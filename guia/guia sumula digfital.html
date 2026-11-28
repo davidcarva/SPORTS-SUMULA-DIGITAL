@@ -350,7 +350,7 @@ h1 em{font-style:inherit;color:var(--laranja)}
     <div>
       <p class="sobre r">Basquete · guia do mesário</p>
       <h1 class="d">Anote a cesta. <em>O clipe sai sozinho.</em></h1>
-      <p class="lead">Um celular marca cada lance, outro filma o jogo e o computador junta os dois. No fim, cada atleta tem os próprios clipes de 15 segundos.</p>
+      <p class="lead">Um celular marca cada lance, outro filma o jogo e o computador junta os dois. No fim, cada atleta tem os próprios clipes de 23 segundos.</p>
       <a class="cta ch d" href="#testar"><span class="listras" style="position:absolute;inset:0"></span><span>Testar a tela do jogo</span></a>
     </div>
     <div class="quadro hplacar ch ch-l" id="hero" aria-label="Exemplo: placar, horário do toque e clipes">
@@ -365,9 +365,9 @@ h1 em{font-style:inherit;color:var(--laranja)}
           <dt class="r">Horário</dt><dd class="m" id="hHr">15:44:12.3</dd>
         </dl>
         <div class="tiles" id="hTiles">
-          <div class="tile ch ch-s"><b class="d">#7 João</b><small>+2 · 15 s</small></div>
-          <div class="tile ch ch-s"><b class="d">#8 Bruno</b><small>+3 · 15 s</small></div>
-          <div class="tile ch ch-s"><b class="d">#4 Matheus</b><small>+2 · 15 s</small></div>
+          <div class="tile ch ch-s"><b class="d">#7 João</b><small>+2 · 23 s</small></div>
+          <div class="tile ch ch-s"><b class="d">#8 Bruno</b><small>+3 · 23 s</small></div>
+          <div class="tile ch ch-s"><b class="d">#4 Matheus</b><small>+2 · 23 s</small></div>
         </div>
       </div>
     </div>
@@ -541,10 +541,10 @@ h1 em{font-style:inherit;color:var(--laranja)}
       <ol class="calc" id="calc">
         <li data-c="1"><i>1</i><span>O computador acha o QR no vídeo: no segundo <b class="m">00:05,4</b>, o relógio do mesário marcava <b class="m">15:30:02,1</b>.</span></li>
         <li data-c="2"><i>2</i><span>Com isso, os dois relógios se encaixam. A cesta veio <b class="m">14:10,2</b> depois do QR, então caiu em <b class="m">14:15,6</b> do vídeo.</span></li>
-        <li data-c="3"><i>3</i><span>O clipe começa 12 segundos antes do toque e termina 3 segundos depois, porque o mesário sempre anota depois da jogada.</span></li>
+        <li data-c="3"><i>3</i><span>O clipe começa 18 segundos antes do toque e termina 5 segundos depois, porque o mesário sempre anota depois da jogada.</span></li>
       </ol>
       <div class="zoom">
-        <div class="z-bar ch ch-s" id="zBar"><div class="z-a r">12 s antes</div><div class="z-d r">3 s</div></div>
+        <div class="z-bar ch ch-s" id="zBar"><div class="z-a r">18 s antes</div><div class="z-d r">5 s</div></div>
         <div class="z-l m"><span style="left:0">14:03,6</span><span style="right:20%;color:var(--laranja)">toque 14:15,6</span><span style="right:0">14:18,6</span></div>
       </div>
       <button class="rever r ch ch-s" id="diagRe" type="button">Ver de novo</button>
@@ -595,9 +595,9 @@ h1 em{font-style:inherit;color:var(--laranja)}
         <h3 class="d">Clipes</h3>
         <p>Na galeria, marque cada clipe como Aparece, Cortou ou Errado.</p>
         <ul class="cli">
-          <li><span class="tb ch ch-s"></span><div><b class="d">#7 João +2</b><small>3ºQ · 15 s</small></div></li>
-          <li><span class="tb ch ch-s"></span><div><b class="d">#8 Bruno +3</b><small>2ºQ · 15 s</small></div></li>
-          <li><span class="tb ch ch-s"></span><div><b class="d">#4 Matheus toco</b><small>1ºQ · 15 s</small></div></li>
+          <li><span class="tb ch ch-s"></span><div><b class="d">#7 João +2</b><small>3ºQ · 23 s</small></div></li>
+          <li><span class="tb ch ch-s"></span><div><b class="d">#8 Bruno +3</b><small>2ºQ · 23 s</small></div></li>
+          <li><span class="tb ch ch-s"></span><div><b class="d">#4 Matheus toco</b><small>1ºQ · 23 s</small></div></li>
         </ul>
       </div></div>
     </div>
@@ -669,7 +669,7 @@ const dur=ms=>{const s=Math.max(0,Math.floor(ms/1000));return Math.floor(s/60)+"
     $("#hHr").textContent=hora(rel,true);
     anim($("#hTq"),{x:[-14,0],opacity:[.2,1]});anim($("#hHr"),{x:[-14,0],opacity:[.2,1]},{delay:.12});
     const w=$("#hTiles"),nv=w.lastElementChild;
-    nv.querySelector("b").textContent=q;nv.querySelector("small").textContent="+"+v+" · 15 s";
+    nv.querySelector("b").textContent=q;nv.querySelector("small").textContent="+"+v+" · 23 s";
     w.prepend(nv);anim(nv,{scale:[.7,1],opacity:[0,1]},Object.assign({delay:.28},MOLA));
     if(p.A+p.B>70){p={A:12,B:9}}
   };
