@@ -119,6 +119,26 @@ def nome_da_pasta(sumula: corte.Sumula) -> str:
     return f"{quando} · {modalidade} · {titulo_do_jogo(sumula)}"
 
 
+def extensao_de_video(p: Path) -> str | None:
+    """".mp4" ou ".mov" se o arquivo for um vídeo MP4/QuickTime, pelo conteúdo (a caixa "ftyp" no
+    começo). O Drive do celular às vezes salva o vídeo com o nome do compartilhamento e sem a
+    extensão ("Vídeo de Fulano"), como acontece com a súmula."""
+    try:
+        with p.open("rb") as f:
+            cab = f.read(12)
+    except OSError:
+        return None
+    if len(cab) < 12 or cab[4:8] != b"ftyp":
+        return None
+    return ".mov" if cab[8:12] == b"qt  " else ".mp4"
+
+
+def sem_extensao_conhecida(p: Path) -> bool:
+    """Nome sem extensão de verdade: "Vídeo de Fulano", "Vídeo de Fulano (2)", "IMG 2024.12 final"."""
+    suf = p.suffix
+    return not suf or len(suf) > 5 or " " in suf or not suf[1:].isalnum()
+
+
 def livre(p: Path) -> Path:
     """O caminho, ou "nome (2)", "nome (3)"… se já existir um arquivo com esse nome."""
     n = 2
@@ -184,6 +204,8 @@ class Servico:
         self.videos.mkdir(parents=True, exist_ok=True)
         self.entrega.mkdir(parents=True, exist_ok=True)
         self.lidas: dict[Path, tuple[int, float, dict | None]] = {}
+        # Arquivos sem extensão que já se viu que não são vídeo (tamanho, data).
+        self.nao_video: dict[Path, tuple[int, float]] = {}
         self.aplicadas: dict[str, tuple[str, int, float]] = {}
         self.banco = Banco(self.dados)
         self.chave = self._carregar_chave()
@@ -193,6 +215,8 @@ class Servico:
         self.info: dict[tuple[str, int, float], tuple[float | None, float] | None] = {}
         # Vídeo solto já conferido contra cada jogo pronto (id, versão da súmula): não confere de novo.
         self.conferidos: dict[tuple[str, int, float], set[tuple[str, float]]] = {}
+        # Jogos cujo QR aparece em cada vídeo sem horário de gravação (lido uma vez por arquivo).
+        self.qr_dos_videos: dict[tuple[str, int, float], set[str]] = {}
         self.hub = hub.Hub.abrir(RAIZ)
         for e in self.banco.todos():  # o PC reiniciou no meio de um corte
             if e["estado"] == "cortando":
@@ -300,6 +324,31 @@ class Servico:
         """Arquivos da pasta vigiada (a entrada e as pastas dos jogos), sem os clipes já entregues."""
         return [p for p in self.videos.rglob("*") if p.is_file() and not self.eh_clipe(p)]
 
+    def dar_extensao(self) -> None:
+        """Vídeo que chegou sem extensão ganha .mp4 (ou .mov): daí em diante segue o caminho normal
+        (espera parar de crescer, acha o jogo pelo QR, corta). O conteúdo de cada arquivo só é
+        olhado uma vez por tamanho e data."""
+        for p in self.na_pasta():
+            if p.name.lower() == "desktop.ini" or not sem_extensao_conhecida(p):
+                continue
+            try:
+                st = p.stat()
+            except OSError:
+                continue
+            marca = (st.st_size, st.st_mtime)
+            if self.nao_video.get(p) == marca:
+                continue
+            ext = extensao_de_video(p)
+            if not ext:
+                self.nao_video[p] = marca
+                continue
+            try:
+                novo = self.mover(p, p.with_name(p.name + ext))
+            except OSError as erro:  # ainda sendo baixado pelo Drive: tenta na próxima volta
+                print(f"Vídeo sem extensão ({p.name}): não consegui renomear agora ({erro}).")
+                continue
+            print(f"Vídeo sem extensão: {p.name} → {novo.name}")
+
     def ler_sumulas(self) -> None:
         """Súmulas salvas na pasta pelo app. Vale a mais recente de cada jogo."""
         mais_nova: dict[str, tuple[float, Path, int, dict]] = {}
@@ -360,6 +409,20 @@ class Servico:
                 self.info[k] = None
         return self.info[k]
 
+    def jogos_do_video(self, v: Path, dur: float) -> set[str]:
+        st = v.stat()
+        k = (str(v), st.st_size, st.st_mtime)
+        if k not in self.qr_dos_videos:
+            print(f"Vídeo sem horário de gravação: lendo o QR de {v.name} para saber de que jogo é…", flush=True)
+            try:
+                self.qr_dos_videos[k] = corte.jogos_no_video(v, dur)
+            except (SystemExit, Exception) as erro:  # vídeo ilegível: não é de nenhum jogo
+                print(f"  não consegui ler {v.name}: {erro}")
+                self.qr_dos_videos[k] = set()
+            ids = self.qr_dos_videos[k]
+            print(f"  {v.name}: " + (f"QR do jogo {', '.join(sorted(ids))}" if ids else "nenhum QR encontrado"), flush=True)
+        return self.qr_dos_videos[k]
+
     def chave_video(self, v: Path) -> str:
         return v.relative_to(self.videos).as_posix()
 
@@ -370,7 +433,7 @@ class Servico:
             return []
         ini, fim = min(marcos), max(marcos)
         de_outros = {v for o in self.banco.todos() if o["id"] != e["id"] and o["estado"] == "pronto" for v in o["videos"]}
-        por_horario, sem_horario = [], []
+        por_horario, por_qr, sem_horario = [], [], []
         for v in arquivos:
             nome = self.chave_video(v)
             info = self.ler_info(v)
@@ -378,12 +441,18 @@ class Servico:
                 continue
             criacao, dur = info
             if criacao is None:
-                if v.stat().st_mtime * 1000 >= ini - 3_600_000:
+                if v.stat().st_mtime * 1000 < ini - 3_600_000:
+                    continue
+                if unico_pendente:
                     sem_horario.append(v)
+                elif e["id"] in self.jogos_do_video(v, dur):  # vários jogos esperando: o QR diz de qual é
+                    por_qr.append(v)
             elif any(b - FOLGA_MS <= fim and b + dur * 1000 + FOLGA_MS >= ini for b in (criacao, criacao - dur * 1000)):
                 por_horario.append((criacao, v))
         if por_horario:
             return [v for _, v in sorted(por_horario, key=lambda x: (x[0], str(x[1])))]
+        if por_qr:
+            return sorted(por_qr, key=lambda v: (v.stat().st_mtime, str(v)))
         # Arquivo sem horário de gravação: só arrisca se não houver dúvida de jogo. O QR ainda confere.
         return sorted(sem_horario, key=lambda v: (v.stat().st_mtime, str(v))) if unico_pendente else []
 
@@ -716,6 +785,7 @@ class Servico:
             self.banco.mudar(e["id"], hub=h)
 
     def uma_rodada(self) -> None:
+        self.dar_extensao()
         self.ler_sumulas()
         self.organizar()
         try:

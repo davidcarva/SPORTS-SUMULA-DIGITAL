@@ -118,7 +118,9 @@ def main() -> None:
             e = json.loads(pedir(f"/api/jogos/{ID}", chave=chave)[1])
             conferir(e["estado"] == "aguardando_video", "vídeo de outro dia é ignorado")
 
-            shutil.copy(video, d / "videos" / "VID_do_jogo.mp4")
+            # Como chega pelo "compartilhar → Drive" do celular: nome do envio, sem o .mp4.
+            (d / "videos" / "Anotações do jogo").write_text("não é vídeo", encoding="utf-8")
+            shutil.copy(video, d / "videos" / "Vídeo de Fulano (2)")
             viu_cortando, e = False, {}
             fim = time.time() + 300
             while time.time() < fim:
@@ -129,6 +131,8 @@ def main() -> None:
                 time.sleep(0.5)
             conferir(viu_cortando, "estado passou por cortando")
             conferir(e["estado"] == "pronto", f"corte terminou: {e['estado']} {e['mensagem']}")
+            conferir(not (d / "videos" / "Vídeo de Fulano (2)").exists(), "vídeo sem extensão é reconhecido pelo conteúdo")
+            conferir((d / "videos" / "Anotações do jogo").is_file(), "arquivo sem extensão que não é vídeo fica como está")
             conferir(e["clipes"] == 3, f"3 clipes com um único QR (veio {e['clipes']})")
             conferir("fora do vídeo" in e["mensagem"], "avisa o lance que a câmera não pegou")
 

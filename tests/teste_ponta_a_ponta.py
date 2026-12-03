@@ -213,6 +213,12 @@ def main() -> None:
         erros += conferir(d / "o2", e2)
         if "vídeo inteiro" not in out:
             erros.append("[2] deveria ter varrido o vídeo inteiro")
+        # Vídeo sem horário de gravação e vários jogos esperando: o servidor descobre o jogo pelo QR.
+        sys.path.insert(0, str(RAIZ))
+        import cortar  # noqa: PLC0415
+        ids = cortar.jogos_no_video(v2, cortar.duracao(v2), varrer=10)
+        if ids != {ID}:
+            erros.append(f"[2] o QR do meio deveria dizer o jogo {ID} (veio {ids})")
 
         print("\n[3] creation_time com relógio da câmera 1,7 s adiantado + sync registrada no app")
         v3 = gerar_video(d / "v3.mp4", [(40, 46)], criacao_ms=BASE + 1700)

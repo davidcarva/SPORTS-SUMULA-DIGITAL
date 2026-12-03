@@ -387,6 +387,18 @@ def janelas_em_volta(tempos: list[float], dur: float, antes: float = 3, depois: 
     return juntar([(max(0.0, t - antes), min(dur + 1, t + depois)) for t in tempos])
 
 
+def jogos_no_video(video: Path, dur: float, varrer: float = 180.0) -> set[str]:
+    """Códigos dos jogos cujo QR aparece no vídeo: olha o começo e o fim e, se não achar, o vídeo
+    inteiro. Serve para saber de que jogo é um vídeo que chegou sem o horário da gravação."""
+    for janelas in (juntar([(0.0, min(dur, varrer)), (max(0.0, dur - varrer), dur)]), None):
+        tempos = busca_rapida(video, dur, janelas)
+        if tempos:
+            ids = {a.jogo for a in ler_qrs(video, janelas_em_volta(tempos, dur, antes=1.5, depois=1.5), 2)}
+            if ids:
+                return ids
+    return set()
+
+
 def inicio_gravacao_ms(video: Path) -> float | None:
     """creation_time do arquivo (ms). Alguns celulares gravam o início, outros o fim."""
     r = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format_tags=creation_time",
