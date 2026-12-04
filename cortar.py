@@ -403,7 +403,7 @@ def inicio_gravacao_ms(video: Path) -> float | None:
     """creation_time do arquivo (ms). Alguns celulares gravam o início, outros o fim."""
     r = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format_tags=creation_time",
                         "-of", "default=nw=1:nk=1", str(video)], capture_output=True, text=True)
-    txt = r.stdout.strip()
+    txt = r.stdout.strip().split(";")[0].strip()  # alguns arquivos repetem a tag: "hora;hora"
     if not txt:
         return None
     try:
@@ -550,6 +550,10 @@ def sincronizar_criacao(video: Path, sumula: Sumula, dur: float) -> Sinc | None:
     criacao = inicio_gravacao_ms(video)
     if criacao is None:
         return None
+    if not gravado_por_celular(video):
+        print("  câmera (não é celular) sem QR: o relógio dela pode estar minutos fora, então não alinho "
+              "pelo horário dela.", flush=True)
+        return None
     marcos = [e["t"] for e in sumula.eventos({"ponto", "lance", "inicio", "sync"})]
     hipoteses = [("início", criacao), ("fim", criacao - dur * 1000)]
 
@@ -564,6 +568,25 @@ def sincronizar_criacao(video: Path, sumula: Sumula, dur: float) -> Sinc | None:
         f"ATENÇÃO: precisão de ~±{INCERTEZA_CRIACAO_MS / 1000:.0f} s. Os clipes foram alargados para não perder a "
         "jogada. Confira alguns na galeria e, no próximo jogo, filme o QR.",
     ], incerteza=INCERTEZA_CRIACAO_MS)
+
+
+def tags_do_video(video: Path) -> dict[str, str]:
+    r = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format_tags", "-of", "json", str(video)],
+                       capture_output=True, text=True, encoding="utf-8", errors="replace")
+    try:
+        tags = json.loads(r.stdout or "{}").get("format", {}).get("tags", {})
+    except ValueError:
+        return {}
+    return {str(k): str(v) for k, v in tags.items()} if isinstance(tags, dict) else {}
+
+
+def gravado_por_celular(video: Path) -> bool:
+    """O arquivo é de um celular (Android ou iPhone), cujo relógio é acertado pela rede.
+
+    Câmeras como DJI e GoPro gravam o horário do INÍCIO da gravação, e o relógio delas só é
+    acertado quando conectam ao app do fabricante: pode estar minutos fora (uma DJI Osmo Action 4
+    estava 2 min 10 s adiantada). Sem QR, o horário delas não serve para alinhar os clipes."""
+    return any(k.lower().startswith(("com.android.", "com.apple.")) for k in tags_do_video(video))
 
 
 def modelo_camera(video: Path) -> str | None:
@@ -844,6 +867,11 @@ def main() -> None:
             if s is None:
                 print("  QR não encontrado; tentando o horário gravado pela câmera…", flush=True)
                 s = sincronizar_criacao(v, sumula, dur)
+            if s is None and len(a.videos) > 1:
+                motivo = "sem QR e sem um horário de gravação confiável que bata com a súmula"
+                print(f"  DEIXEI DE LADO: {motivo}.")
+                de_outro_jogo.append((v, motivo))
+                continue
             if s is None:
                 falhar(f"não achei o QR de sincronização em {v.name}, e o vídeo não tem um horário de gravação\n"
                        "  que bata com a súmula (arquivo reenviado por WhatsApp costuma perder isso).\n"
@@ -853,9 +881,18 @@ def main() -> None:
         ini_h, fim_h = s.horario_de(0), s.horario_de(dur)
         print(f"  o vídeo cobre {sumula.hora(ini_h)} → {sumula.hora(fim_h)} no relógio da súmula")
         gravacoes.append(Gravacao(v, s, dur, ini_h, fim_h, modelo_camera(v)))
+    if any(g.sinc.metodo == "qr" for g in gravacoes):
+        # Com uma câmera alinhada pelo QR, um vídeo sem QR é mais provável de ser de outro momento
+        # (intervalo, outro jogo) do que deste: alinhado pelo relógio, daria clipes errados.
+        for g in [g for g in gravacoes if g.sinc.metodo == "criacao"]:
+            motivo = "sem QR, e o jogo já tem câmera alinhada pelo QR"
+            print(f"\nDEIXEI DE LADO {g.video.name}: {motivo}.")
+            gravacoes.remove(g)
+            de_outro_jogo.append((g.video, motivo))
     if not gravacoes:
         falhar(de_outro_jogo[0][1] if len(de_outro_jogo) == 1 else
-               f"nenhum dos {len(de_outro_jogo)} vídeos é deste jogo ({sumula.id}): o QR filmado é de outro.")
+               f"nenhum dos {len(de_outro_jogo)} vídeos serve para este jogo ({sumula.id}): "
+               + "; ".join(f"{v.name}: {m}" for v, m in de_outro_jogo))
     for aviso in numerar_cameras(gravacoes):
         print(f"\nATENÇÃO: {aviso}")
     cameras = sorted({g.camera for g in gravacoes})

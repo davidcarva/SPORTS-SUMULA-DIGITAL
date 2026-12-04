@@ -212,7 +212,7 @@ class Servico:
         self.vapid_pem = self.dados / "vapid.pem"
         self.vapid_publica = self._carregar_vapid()
         self.vistos: dict[Path, tuple[int, float, float]] = {}
-        self.info: dict[tuple[str, int, float], tuple[float | None, float] | None] = {}
+        self.info: dict[tuple[str, int, float], tuple[float | None, float, bool] | None] = {}
         # Vídeo solto já conferido contra cada jogo pronto (id, versão da súmula): não confere de novo.
         self.conferidos: dict[tuple[str, int, float], set[tuple[str, float]]] = {}
         # Jogos cujo QR aparece em cada vídeo sem horário de gravação (lido uma vez por arquivo).
@@ -399,12 +399,13 @@ class Servico:
                 copiando = True
         return prontos, copiando
 
-    def ler_info(self, v: Path) -> tuple[float | None, float] | None:
+    def ler_info(self, v: Path) -> tuple[float | None, float, bool] | None:
+        """(horário de gravação, duração, se é de celular). Câmera (DJI, GoPro) grava o início."""
         st = v.stat()
         k = (str(v), st.st_size, st.st_mtime)
         if k not in self.info:
             try:
-                self.info[k] = (corte.inicio_gravacao_ms(v), corte.duracao(v))
+                self.info[k] = (corte.inicio_gravacao_ms(v), corte.duracao(v), corte.gravado_por_celular(v))
             except SystemExit:  # arquivo incompleto: tenta de novo se ele mudar
                 self.info[k] = None
         return self.info[k]
@@ -439,7 +440,7 @@ class Servico:
             info = self.ler_info(v)
             if nome in e["tentados"] or nome in de_outros or info is None:
                 continue
-            criacao, dur = info
+            criacao, dur, celular = info
             if criacao is None:
                 if v.stat().st_mtime * 1000 < ini - 3_600_000:
                     continue
@@ -447,7 +448,8 @@ class Servico:
                     sem_horario.append(v)
                 elif e["id"] in self.jogos_do_video(v, dur):  # vários jogos esperando: o QR diz de qual é
                     por_qr.append(v)
-            elif any(b - FOLGA_MS <= fim and b + dur * 1000 + FOLGA_MS >= ini for b in (criacao, criacao - dur * 1000)):
+            elif any(b - FOLGA_MS <= fim and b + dur * 1000 + FOLGA_MS >= ini
+                     for b in ((criacao, criacao - dur * 1000) if celular else (criacao,))):
                 por_horario.append((criacao, v))
         if por_horario:
             return [v for _, v in sorted(por_horario, key=lambda x: (x[0], str(x[1])))]
@@ -547,7 +549,9 @@ class Servico:
             print(f"Pronto: {e['confronto']}, {clipes} clipes" + (f" de {n_cam} câmeras" if n_cam > 1 else "")
                   + f" em {destino}")
             if outros:
-                print(f"  deixei de lado (QR de outro jogo): {', '.join(outros)}")
+                for x in info:
+                    if x.get("outro_jogo"):
+                        print(f"  deixei de lado {Path(x['video']).name}: {x.get('motivo') or 'QR de outro jogo'}")
         else:
             shutil.rmtree(nova, ignore_errors=True)
             shutil.rmtree(saida, ignore_errors=True)

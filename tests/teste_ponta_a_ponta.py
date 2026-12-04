@@ -82,9 +82,10 @@ def quadro(k: int, trechos_qr: list[tuple[float, float]], prefixo: str = "SDH2",
 
 
 def gerar_video(destino: Path, trechos_qr: list[tuple[float, float]], criacao_ms: float | None = None,
-                prefixo: str = "SDH2", inicio_ms: float = BASE, id_jogo: str = ID) -> Path:
+                prefixo: str = "SDH2", inicio_ms: float = BASE, id_jogo: str = ID, celular: bool = True) -> Path:
     """`prefixo` SDK<n> faz o QR dizer a câmera n; `inicio_ms` é o horário real do quadro 0
-    (uma segunda câmera que começou a gravar depois)."""
+    (uma segunda câmera que começou a gravar depois). `celular=False` imita uma DJI: sem as
+    marcas de Android/iPhone no arquivo."""
     bruto = destino.with_suffix(".bruto.mp4")
     vw = cv2.VideoWriter(str(bruto), cv2.VideoWriter_fourcc(*"mp4v"), FPS, (W, H))
     for k in range(int(DUR * FPS)):
@@ -94,6 +95,8 @@ def gerar_video(destino: Path, trechos_qr: list[tuple[float, float]], criacao_ms
     if criacao_ms is not None:
         iso = datetime.fromtimestamp(criacao_ms / 1000, timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.%fZ")
         meta = ["-metadata", f"creation_time={iso}"]
+        meta += (["-metadata", "com.android.version=14", "-movflags", "use_metadata_tags"] if celular
+                 else ["-metadata", "encoder=DJI OsmoAction4"])
     subprocess.run(["ffmpeg", "-hide_banner", "-loglevel", "error", "-y", "-i", str(bruto),
                     "-f", "lavfi", "-i", f"sine=frequency=440:duration={DUR}",
                     "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-g", "60", "-pix_fmt", "yuv420p",
@@ -240,6 +243,25 @@ def main() -> None:
         erros += conferir(d / "o6", e6, margem_ms=2000, tol_ms=2000)
         if "SEM QR" not in out:
             erros.append("[6] deveria avisar que alinhou sem QR")
+
+        print("\n[6b] DJI sem QR: o relógio dela não é confiável, não corta pelo horário")
+        dji = gerar_video(d / "dji.mp4", [], criacao_ms=BASE, celular=False)
+        out = rodar(d / "s6.json", dji, d / "o6b", ["--varrer", "10"], deve_falhar=True)
+        if "não é celular" not in out:
+            erros.append("[6b] deveria recusar alinhar a câmera DJI pelo relógio dela")
+
+        print("\n[10] celular com QR + DJI sem QR no mesmo horário: a DJI fica de lado")
+        rodar(d / "s1.json", [v1, dji], d / "o10", [])
+        erros += conferir(d / "o10", e1)
+        info10 = json.loads((d / "o10" / "videos.json").read_text(encoding="utf-8"))
+        if not any(x.get("outro_jogo") and x["video"].endswith("dji.mp4") for x in info10):
+            erros.append("[10] a DJI sem QR deveria ser deixada de lado (e apontada)")
+
+        print("\n[11] celular com QR + celular sem QR: o sem QR também fica de lado")
+        out = rodar(d / "s1.json", [v1, v6], d / "o11", ["--varrer", "10"])
+        erros += conferir(d / "o11", e1)
+        if "DEIXEI DE LADO v6.mp4" not in out:
+            erros.append("[11] o vídeo sem QR deveria ser deixado de lado quando há câmera com QR")
 
         print("\n[7] duas câmeras (a 2ª começou 4 s depois) + um vídeo de outro jogo na mesma leva")
         c1 = gerar_video(d / "cam1.mp4", [(3, 9)], prefixo="SDK1")

@@ -124,7 +124,10 @@ Súmula Digital/                      ← a entrada: súmula e vídeo chegam aqu
    arquivo. Vídeo que chega sem o `.mp4` no nome (como "Vídeo de Fulano", do compartilhar → Drive do
    celular) é reconhecido pelo conteúdo e ganha a extensão; se ele também vier sem o horário da
    gravação e houver vários jogos esperando, o programa lê o QR antes para saber de qual jogo é
-   (uns 40 s por vídeo). Se algum lance ficou fora do vídeo, Cortes tem um `AVISO.txt`; se não deu para cortar,
+   (uns 40 s por vídeo). Câmera que não é celular (DJI, GoPro) precisa filmar o QR: o relógio dela
+   não é acertado pela rede (uma Osmo Action 4 estava 2 min 10 s adiantada), então sem QR ela não é
+   alinhada pelo horário. E vídeo sem QR fica de lado num jogo que já tem câmera alinhada pelo QR:
+   costuma ser o intervalo ou outro jogo. Se algum lance ficou fora do vídeo, Cortes tem um `AVISO.txt`; se não deu para cortar,
    `NAO_CONSEGUI_CORTAR.txt` (aí só a súmula vai para a pasta do jogo, e o vídeo fica na entrada).
 
 Súmula corrigida depois (lance trocado ou apagado) gera os clipes de novo: é só mandar outra vez para
