@@ -20,13 +20,13 @@ const suave = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 
  * câmera gira até a vista de cima. A linha do meio da quadra cai exatamente na divisão do fundo
  * do app, e a súmula aparece por trás. Um toque pula.
  */
-export function AberturaQuadra({ jogo, onFim }: { jogo: Jogo; onFim: () => void }) {
+export function AberturaQuadra({ jogo, onFim, pular = false }: { jogo: Jogo; onFim: () => void; pular?: boolean }) {
   const [ms, setMs] = useState(0);
   const fim = useRef(onFim);
   fim.current = onFim;
 
   useEffect(() => {
-    if (matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    if (pular || matchMedia("(prefers-reduced-motion: reduce)").matches) {
       fim.current();
       return;
     }

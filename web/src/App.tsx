@@ -1,4 +1,4 @@
-import { Check, ChartNoAxesCombined, ClipboardList, Goal, ListOrdered, LogOut, QrCode, Volleyball } from "lucide-react";
+import { Check, ChartNoAxesCombined, ClipboardList, Goal, ListOrdered, LogOut, QrCode, Sparkles, Volleyball } from "lucide-react";
 import { IconeBasquete } from "@/components/IconeBasquete";
 import { AnimatePresence, MotionConfig, motion } from "motion/react";
 import { useEffect, useRef, useState } from "react";
@@ -10,6 +10,7 @@ import { AberturaQuadra } from "@/components/AberturaQuadra";
 import { FundoLados } from "@/components/FundoLados";
 import { LanceIso } from "@/components/LanceIso";
 import { concluirAbertura, useAbertura } from "@/lib/abertura";
+import { alternarAnimacoes, useAnimacoes } from "@/lib/animacoes";
 import { type Escolha, FolhaLance } from "@/components/FolhaLance";
 import type { LanceDireto, Marcacao } from "@/components/PainelTime";
 import { Placar } from "@/components/Placar";
@@ -120,6 +121,7 @@ export default function App() {
   const [pergunta, setPergunta] = useState<Pergunta | null>(null);
   const [envios, setEnvios] = useState(0);
   const abertura = useAbertura();
+  const animacoes = useAnimacoes();
   /** Lance que está passando na quadra 3D lá em cima. */
   const [lanceVisto, setLanceVisto] = useState<Evento | null>(null);
   const { toast, mostrar, fechar } = useToast();
@@ -180,7 +182,7 @@ export default function App() {
     });
     const atual = jogoAtual();
     if (!e || !atual) return;
-    setLanceVisto(e);
+    if (animacoes) setLanceVisto(e);
     const st = esc.tipo === "falta" ? situacao(atual, esc.time, esc.jogador) : null;
     const desfazer = () => alterarEvento(e.id, { removido: true });
     // Vôlei, ponto na linha Equipe: o time pontuou porque o OUTRO errou. Um toque (opcional) diz como.
@@ -375,7 +377,7 @@ export default function App() {
   };
 
   return (
-    <MotionConfig reducedMotion="user">
+    <MotionConfig reducedMotion={animacoes ? "user" : "always"}>
       <FundoLados
         a={jogo.times[ladosNaTela(jogo)[0]].cor}
         b={jogo.times[ladosNaTela(jogo)[1]].cor}
@@ -391,6 +393,25 @@ export default function App() {
             </p>
             <h1 className="truncate font-display text-xl">{jogo.jogo.nome}</h1>
           </div>
+          <motion.button
+            type="button"
+            whileTap={{ scale: 0.92 }}
+            onClick={() => {
+              const ligou = alternarAnimacoes();
+              if (!ligou) setLanceVisto(null);
+            }}
+            className="chanfro chanfro-sm relative flex h-10 shrink-0 items-center gap-1.5 bg-secondary px-2.5 font-display-reta text-[11px]"
+            style={{ color: animacoes ? "var(--foreground)" : "var(--muted-foreground)" }}
+            aria-pressed={animacoes}
+            aria-label={animacoes ? "Animações ligadas. Toque para desligar" : "Animações desligadas. Toque para ligar"}
+          >
+            <Sparkles className={`h-4 w-4 ${animacoes ? "text-neon-volt" : ""}`} />
+            <span className="leading-none">
+              Anim.
+              <br />
+              <b className={animacoes ? "text-neon-volt" : ""}>{animacoes ? "ON" : "OFF"}</b>
+            </span>
+          </motion.button>
           <motion.button
             type="button"
             whileTap={{ scale: 0.92 }}
@@ -566,7 +587,7 @@ export default function App() {
       <Dialogo pergunta={pergunta} onFechar={() => setPergunta(null)} />
       <ToastView toast={toast} onFechar={fechar} />
       {lanceVisto && !abertura && <LanceIso key={lanceVisto.id} jogo={jogo} evento={lanceVisto} onFim={() => setLanceVisto(null)} />}
-      {abertura && <AberturaQuadra jogo={jogo} onFim={concluirAbertura} />}
+      {abertura && <AberturaQuadra jogo={jogo} onFim={concluirAbertura} pular={!animacoes} />}
     </MotionConfig>
   );
 }
