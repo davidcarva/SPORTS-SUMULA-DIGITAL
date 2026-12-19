@@ -1,4 +1,4 @@
-import { Timer, Undo2 } from "lucide-react";
+import { ArrowLeftRight, Timer, Undo2 } from "lucide-react";
 import { motion } from "motion/react";
 import { useRef } from "react";
 import { textoSobre } from "@/lib/cor";
@@ -209,7 +209,7 @@ export function PainelTime({
 
   return (
     <section className="flex flex-col">
-      {/* Troca de time: as duas abas têm sempre o mesmo tamanho. */}
+      {/* Troca de time: as duas abas têm sempre o mesmo tamanho; a do outro time chama o toque. */}
       <div className="grid grid-cols-2 gap-2">
         {ladosNaTela(jogo).map((id) => {
           const tm = jogo.times[id];
@@ -220,16 +220,24 @@ export function PainelTime({
               key={id}
               type="button"
               onClick={() => onTrocarTime(id)}
-              className="chanfro chanfro-sm relative flex h-12 items-center justify-between gap-2 overflow-hidden px-3 transition-colors"
+              className="chanfro chanfro-sm relative flex h-14 items-center justify-between gap-2 overflow-hidden px-3 transition-colors active:scale-95"
               style={
                 ativo
                   ? { background: `linear-gradient(120deg, ${tm.cor}, color-mix(in oklab, ${tm.cor} 55%, #111111))`, color: textoSobre(tm.cor) }
-                  : { background: "var(--secondary)", color: "var(--muted-foreground)" }
+                  : {
+                      background: `color-mix(in oklab, ${tm.cor} 18%, var(--secondary))`,
+                      boxShadow: `inset 0 0 0 2px ${tm.cor}`,
+                      color: "var(--foreground)",
+                    }
               }
               aria-pressed={ativo}
+              aria-label={ativo ? `${tm.nome}, na tela` : `Trocar para ${tm.nome}`}
             >
               {ativo && <span className="listras absolute inset-0 opacity-25" />}
-              <span className="relative truncate font-display text-xl">{tm.sigla}</span>
+              <span className="relative flex min-w-0 items-center gap-1.5">
+                {!ativo && <ArrowLeftRight className="h-5 w-5 shrink-0" style={{ color: tm.cor }} />}
+                <span className="truncate font-display text-2xl">{tm.sigla}</span>
+              </span>
               <span className={`relative shrink-0 font-display-reta text-[11px] ${estourou(jogo, n) ? "text-destructive" : ""}`}
                 style={estourou(jogo, n) && ativo ? { color: textoSobre(tm.cor) } : undefined}
               >

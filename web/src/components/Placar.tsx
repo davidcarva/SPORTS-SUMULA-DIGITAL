@@ -117,10 +117,10 @@ export function Placar({ jogo, onInverter }: { jogo: Jogo; onInverter: () => voi
               type="button"
               whileTap={{ scale: 0.9, rotate: 180 }}
               onClick={onInverter}
-              className="chanfro chanfro-sm flex items-center gap-1 bg-secondary px-2 py-1 font-display-reta text-[10px] text-muted-foreground"
+              className="chanfro chanfro-sm flex h-9 items-center gap-1.5 bg-foreground px-3 font-display-reta text-xs text-background shadow-[0_0_14px_color-mix(in_oklab,var(--cor)_60%,transparent)]"
               aria-label="Trocar os times de lado"
             >
-              <ArrowLeftRight className="h-3.5 w-3.5" /> Lados
+              <ArrowLeftRight className="h-4 w-4" /> Trocar lados
             </motion.button>
           </div>
           <LadoTime jogo={jogo} t={dir} direita pontos={p[dir]} ganhos={ganhos?.[dir]} />
