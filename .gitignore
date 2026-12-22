@@ -16,3 +16,7 @@ servidor_dados/
 
 # chaves de conta de serviço do Firebase: nunca vão para o git
 *-firebase-adminsdk-*.json
+
+# ambiente e modelo da versão que segue a bola (requirements-bola.txt)
+.venv-bola/
+*.pt

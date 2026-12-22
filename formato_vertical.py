@@ -1,4 +1,4 @@
-"""Versão vertical (9:16) de cada clipe, com a tarja do lance queimada no vídeo.
+"""Versão vertical (9:16) de cada clipe, limpa ou com a tarja do lance queimada no vídeo.
 
 Adaptado do programa "Repositório Cortes" (src/render.py e src/captions.py):
   • o quadro 1080x1920 tem o próprio vídeo ampliado e desfocado no fundo e o vídeo nítido
@@ -6,7 +6,7 @@ Adaptado do programa "Repositório Cortes" (src/render.py e src/captions.py):
   • o texto vai num arquivo .ass, que o ffmpeg queima com a libass.
 
 Diferença: lá a legenda sai da transcrição da fala. Aqui não há fala para transcrever; a
-tarja sai da própria súmula — quem fez, o que fez, o período e o placar depois do lance —
+tarja (só com "legenda": true) sai da própria súmula — quem fez, o que fez, o período e o placar depois do lance —
 e entra no instante do toque do mesário, na cor do time.
 
 O enquadramento pode ser ajustado em `cortes.json` (na pasta do projeto), chave "vertical".
@@ -42,6 +42,8 @@ PADRAO = {
     # sem blur: o vídeo enche os 9:16 e as laterais são descartadas
     "preencher": False,
     "recorte_x": 0.5,
+    # tarja animada com o lance, o atleta e o placar; desligada, o vídeo sai limpo
+    "legenda": False,
     "fonte": "Arial Black",
     "crf": 21,
     "preset": "veryfast",
@@ -148,17 +150,16 @@ def _limpar(texto: str) -> str:
     return (texto or "").replace("\\", "").replace("{", "").replace("}", "").replace("\n", " ").strip()
 
 
-def montar_ass(t: Tarja, duracao: float, fonte: str) -> str:
+def montar_ass(t: Tarja, duracao: float, fonte: str, yb: int = 1460) -> str:
     """Topo: jogo e placar o clipe todo. Embaixo, no instante do lance: a tarja do atleta,
-    que entra deslizando com uma faixa na cor do time e fica até o fim."""
+    que entra deslizando com uma faixa na cor do time e fica até o fim.
+    `yb`: linha de base da tarja, em pixels do quadro 1080x1920."""
     cor = cor_ass(t.cor)
     letra = cor_ass(texto_sobre(t.cor))
     branco, preto = cor_ass("#FFFFFF"), cor_ass("#111111")
     fim = tempo_ass(duracao + 0.5)
     entra = max(0.0, t.entra - 0.35)
     e0 = tempo_ass(entra)
-    # posições em pixels do quadro 1080x1920
-    yb = 1460  # linha de base da tarja
     estilos = (
         f"Style: Topo,{fonte},40,{branco},{branco},{preto},&H64000000,0,0,0,0,100,100,1,0,1,4,0,8,60,60,70,1\n"
         f"Style: Lance,{fonte},150,{letra},{letra},{cor},&H00000000,0,1,0,0,100,100,0,0,1,0,0,1,0,0,0,1\n"

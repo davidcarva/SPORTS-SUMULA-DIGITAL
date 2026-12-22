@@ -23,9 +23,11 @@ export interface LanceHub {
   p: number;
   hora: string;
   t: number;
-  /** id no Drive do clipe vertical (com a tarja) e do original; null enquanto não subiu */
+  /** id no Drive do clipe vertical e do original; null enquanto não subiu */
   v: string | null;
   o: string | null;
+  /** id no Drive da versão vertical em que a câmera segue a bola; só vem quando existe */
+  b?: string | null;
   /** Só quando mais de uma câmera filmou o lance: o clipe de cada uma (c = número da câmera). */
   a?: AnguloHub[];
 }
@@ -34,6 +36,7 @@ export interface AnguloHub {
   c: number;
   v: string | null;
   o: string | null;
+  b?: string | null;
 }
 
 export interface JogadorHub {

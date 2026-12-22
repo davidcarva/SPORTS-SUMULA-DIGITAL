@@ -274,13 +274,14 @@ function LinhaJogador({ j, cor, modalidade, onAbrir }: { j: JogadorHub; cor: str
   );
 }
 
-/** Vertical (com a tarja, para story/reels) ou horizontal (o vídeo como foi filmado). */
-type Formato = "vertical" | "horizontal";
+/** Vertical (para story/reels), horizontal (como foi filmado) ou a câmera que segue a bola. */
+type Formato = "vertical" | "horizontal" | "bola";
 const CHAVE_FORMATO = "sumula-digital:hub-formato";
 
 function formatoSalvo(): Formato {
   try {
-    return localStorage.getItem(CHAVE_FORMATO) === "horizontal" ? "horizontal" : "vertical";
+    const salvo = localStorage.getItem(CHAVE_FORMATO);
+    return salvo === "horizontal" || salvo === "bola" ? salvo : "vertical";
   } catch {
     return "vertical";
   }
@@ -289,6 +290,7 @@ function formatoSalvo(): Formato {
 const FORMATOS: { f: Formato; rotulo: string; Icone: React.ComponentType<{ className?: string }> }[] = [
   { f: "vertical", rotulo: "Vertical", Icone: RectangleVertical },
   { f: "horizontal", rotulo: "Horizontal", Icone: RectangleHorizontal },
+  { f: "bola", rotulo: "Segue a bola", Icone: Volleyball },
 ];
 
 function FolhaJogador({ jogo, jogador, inicial, onFechar }: { jogo: JogoHub; jogador: JogadorHub | null; inicial: number; onFechar: () => void }) {
@@ -306,12 +308,14 @@ function FolhaJogador({ jogo, jogador, inicial, onFechar }: { jogo: JogoHub; jog
   const lance = jogador?.lances[i];
   const angulos = lance?.a ?? [];
   const angulo = angulos.find((x) => x.c === camera) ?? angulos[0];
-  const l = lance && angulo ? { ...lance, v: angulo.v, o: angulo.o } : lance;
+  const l = lance && angulo ? { ...lance, v: angulo.v, o: angulo.o, b: angulo.b } : lance;
   const n = jogador?.lances.length ?? 0;
-  const tem: Record<Formato, boolean> = { vertical: !!l?.v, horizontal: !!l?.o };
-  // Se o formato escolhido ainda não subiu para este lance, mostra o outro em vez de nada.
-  const usado: Formato = tem[formato] || !tem[formato === "vertical" ? "horizontal" : "vertical"] ? formato : formato === "vertical" ? "horizontal" : "vertical";
-  const id = (usado === "vertical" ? l?.v : l?.o) || null;
+  const ids: Record<Formato, string | null> = { vertical: l?.v || null, horizontal: l?.o || null, bola: l?.b || null };
+  // "Segue a bola" só aparece no lance que tem essa versão.
+  const formatos = FORMATOS.filter(({ f }) => f !== "bola" || ids.bola);
+  // Se o formato escolhido ainda não subiu para este lance, mostra um que já subiu em vez de nada.
+  const usado: Formato = ids[formato] ? formato : (formatos.find(({ f }) => ids[f])?.f ?? "vertical");
+  const id = ids[usado];
   const escolher = (f: Formato) => {
     setFormato(f);
     try {
@@ -342,8 +346,12 @@ function FolhaJogador({ jogo, jogador, inicial, onFechar }: { jogo: JogoHub; jog
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-1 bg-secondary p-1 chanfro chanfro-sm" role="radiogroup" aria-label="Formato do vídeo">
-            {FORMATOS.map(({ f, rotulo, Icone }) => {
+          <div
+            className={`grid gap-1 bg-secondary p-1 chanfro chanfro-sm ${formatos.length > 2 ? "grid-cols-3" : "grid-cols-2"}`}
+            role="radiogroup"
+            aria-label="Formato do vídeo"
+          >
+            {formatos.map(({ f, rotulo, Icone }) => {
               const ativo = usado === f;
               return (
                 <button
@@ -351,7 +359,7 @@ function FolhaJogador({ jogo, jogador, inicial, onFechar }: { jogo: JogoHub; jog
                   type="button"
                   role="radio"
                   aria-checked={ativo}
-                  disabled={!tem[f] && (tem.vertical || tem.horizontal)}
+                  disabled={!ids[f] && !!id}
                   onClick={() => escolher(f)}
                   className={`chanfro chanfro-sm flex h-9 items-center justify-center gap-1.5 font-display-reta text-xs transition-colors disabled:opacity-35 ${
                     ativo ? "bg-foreground text-background" : "text-muted-foreground"
@@ -391,11 +399,11 @@ function FolhaJogador({ jogo, jogador, inicial, onFechar }: { jogo: JogoHub; jog
             </div>
           )}
 
-          {/* O vídeo do lance: vertical com a tarja ou o horizontal como foi filmado. */}
+          {/* O vídeo do lance: vertical, horizontal como foi filmado ou seguindo a bola. */}
           <div
             ref={caixaVideo}
             className={`relative mx-auto w-full overflow-hidden bg-black ${
-              usado === "vertical" ? "aspect-[9/16] max-w-[min(100%,calc(58vh*9/16))]" : "aspect-video"
+              usado !== "horizontal" ? "aspect-[9/16] max-w-[min(100%,calc(58vh*9/16))]" : "aspect-video"
             }`}
           >
             {id ? (
@@ -403,7 +411,7 @@ function FolhaJogador({ jogo, jogador, inicial, onFechar }: { jogo: JogoHub; jog
                 id={id}
                 cor={time.cor}
                 titulo={`${l.oque} de ${jogador.nome}`}
-                vertical={usado === "vertical"}
+                vertical={usado !== "horizontal"}
                 onProximo={i < n - 1 ? () => setI(i + 1) : undefined}
               />
             ) : (
@@ -445,10 +453,10 @@ function FolhaJogador({ jogo, jogador, inicial, onFechar }: { jogo: JogoHub; jog
             </button>
           </div>
 
-          {/* Baixar em qualquer um dos dois formatos, sem precisar trocar o que está na tela. */}
+          {/* Baixar em qualquer um dos formatos, sem precisar trocar o que está na tela. */}
           <div className="grid grid-cols-2 gap-2">
-            {FORMATOS.map(({ f, rotulo, Icone }) => {
-              const arq = (f === "vertical" ? l.v : l.o) || null;
+            {formatos.map(({ f, rotulo, Icone }) => {
+              const arq = ids[f];
               const nome = `${jogador.nome} - ${l.oque} - ${l.periodo} ${l.hora.replace(":", "h")} - ${rotulo.toLowerCase()}.mp4`;
               return (
                 <button
@@ -461,12 +469,12 @@ function FolhaJogador({ jogo, jogador, inicial, onFechar }: { jogo: JogoHub; jog
                     await baixarClipe(arq, nome);
                     setBaixando(null);
                   }}
-                  className={`chanfro chanfro-sm flex h-11 items-center justify-center gap-1.5 font-display-reta text-xs disabled:opacity-40 ${
+                  className={`chanfro chanfro-sm flex h-11 items-center justify-center gap-1.5 font-display-reta text-xs disabled:opacity-40 ${f === "bola" ? "col-span-2" : ""} ${
                     f === usado ? "bg-foreground text-background" : "bg-secondary"
                   }`}
                 >
                   {baixando === f ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}
-                  <Icone className="h-4 w-4" /> {baixando === f ? "Baixando…" : `Baixar ${rotulo.toLowerCase()}`}
+                  <Icone className="h-4 w-4" /> {baixando === f ? "Baixando…" : f === "bola" ? "Baixar o que segue a bola" : `Baixar ${rotulo.toLowerCase()}`}
                 </button>
               );
             })}

@@ -118,9 +118,13 @@ def montar_documento(sumula: corte.Sumula, estado: str, clipes: list[dict], ids:
         if e["tipo"] == "ponto":
             placar[t] += valor
             jogadores[chave]["pontos"] += valor
-        angulos = [{"c": c.get("camera") or 1,
-                    "v": ids.get(c.get("vertical") or "") or None,
-                    "o": ids.get(c.get("arquivo") or "") or None} for c in por_evento.get(e["id"], [])]
+        angulos = []
+        for c in por_evento.get(e["id"], []):
+            bola = ids.get(corte.caminho_bola(c.get("arquivo") or ""))
+            angulos.append({"c": c.get("camera") or 1,
+                            "v": ids.get(c.get("vertical") or "") or None,
+                            "o": ids.get(c.get("arquivo") or "") or None,
+                            **({"b": bola} if bola else {})})
         angulos = [x for x in angulos if x["v"] or x["o"]] or angulos
         c = angulos[0] if angulos else {}
         jogadores[chave]["lances"].append({
@@ -135,6 +139,8 @@ def montar_documento(sumula: corte.Sumula, estado: str, clipes: list[dict], ids:
             # enquanto não sobem. "a": cada câmera que filmou o lance (só com mais de uma).
             "v": c.get("v"),
             "o": c.get("o"),
+            # "b": a versão que segue a bola, só quando existe
+            **({"b": c["b"]} if c.get("b") else {}),
             **({"a": angulos} if len(angulos) > 1 else {}),
         })
 

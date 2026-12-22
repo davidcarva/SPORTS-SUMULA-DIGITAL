@@ -280,7 +280,12 @@ def main() -> None:
             erros.append("[7] o vídeo de outro jogo deveria ser deixado de lado (e apontado), sem derrubar o corte")
 
         print("\n[8] corte de novo com o anterior: nada mudou, nada é recortado")
+        bola = cortar.caminho_bola(clipes7[0]["arquivo"])  # a versão que segue a bola demora: não pode se perder
+        (d / "o7" / bola).parent.mkdir()
+        (d / "o7" / bola).write_bytes(b"pronta")
         out = rodar(d / "s7.json", [c1, c2], d / "o8", ["--reaproveitar", str(d / "o7")])
+        if not (d / "o8" / bola).is_file():
+            erros.append("[8] a versão que segue a bola, já pronta, deveria vir junto")
         if "(6 reaproveitados" not in out:
             erros.append("[8] os 6 clipes deveriam vir do corte anterior")
         erros += conferir(d / "o8", e7, camera=2)

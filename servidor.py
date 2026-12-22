@@ -37,6 +37,8 @@ import requests
 
 RAIZ = Path(__file__).resolve().parent
 DIST = RAIZ / "web" / "dist"
+PYTHON_BOLA = RAIZ / ".venv-bola" / "Scripts" / "python.exe"  # ambiente do seguir_bola.py (opcional)
+SCRIPT_BOLA = RAIZ / "seguir_bola.py"
 EXTENSOES_VIDEO = {".mp4", ".mov", ".m4v"}
 FOLGA_MS = 5 * 60 * 1000      # câmera que começou antes ou acabou depois do que a súmula registrou
 LIMITE_CORPO = 2_000_000
@@ -218,6 +220,9 @@ class Servico:
         # Jogos cujo QR aparece em cada vídeo sem horário de gravação (lido uma vez por arquivo).
         self.qr_dos_videos: dict[tuple[str, int, float], set[str]] = {}
         self.hub = hub.Hub.abrir(RAIZ)
+        # A versão que segue a bola, feita em segundo plano: {"id", "p" (processo), "log", "entregues"}.
+        self.bola: dict | None = None
+        self.faz_bola = PYTHON_BOLA.is_file() and not os.environ.get("SUMULA_SEM_BOLA")
         for e in self.banco.todos():  # o PC reiniciou no meio de um corte
             if e["estado"] == "cortando":
                 self.banco.mudar(e["id"], estado="aguardando_video", feitos=0)
@@ -480,6 +485,7 @@ class Servico:
         """Corta (ou recorta) o jogo com estes vídeos. Clipe que não mudou vem do corte anterior,
         sem recodificar. `antes`: o jogo já estava pronto e chegou outra câmera; se o vídeo novo não
         servir, o jogo volta a ser como era."""
+        self.parar_bola()  # o corte passa na frente, e vai trocar a pasta dos clipes
         nomes = [self.chave_video(v) for v in videos]
         pasta = self.banco.dir(id_jogo)
         sumula = corte.Sumula.ler(pasta / "sumula.json")
@@ -543,7 +549,7 @@ class Servico:
             cameras = [x.get("camera") for x in usados] if usados else []
             self.entregar(e, destino, origem=saida, aviso=" ".join(avisos))  # "pronto" só com os clipes no lugar
             e = self.banco.mudar(id_jogo, estado="pronto", clipes=clipes, feitos=clipes, mensagem=" ".join(avisos),
-                                 videos=videos_ok, cameras=cameras, tentados=[*e["tentados"], *outros])
+                                 videos=videos_ok, cameras=cameras, tentados=[*e["tentados"], *outros], bola="fazer", bola_falhas=0)
             self.avisar(e, "Cortes prontos", f"{e['confronto']}: {clipes} clipes.", self.url_clipes(id_jogo))
             n_cam = len(set(cameras))
             print(f"Pronto: {e['confronto']}, {clipes} clipes" + (f" de {n_cam} câmeras" if n_cam > 1 else "")
@@ -561,6 +567,72 @@ class Servico:
                           "Coloque o vídeo certo na pasta e o corte recomeça sozinho.")
             self.avisar(e, "Não consegui cortar", f"{e['confronto']}: {motivo}")
             print(f"Falhou: {e['confronto']}: {motivo}")
+
+    # ---- a versão que segue a bola (seguir_bola.py): uns 2 min por clipe, depois que os cortes saíram
+
+    def cuidar_da_bola(self) -> None:
+        """Um jogo por vez, sem travar os cortes. Cada clipe vai para o Drive assim que fica pronto."""
+        if self.bola:
+            b = self.bola
+            codigo = b["p"].poll()
+            try:
+                self.entregar_bola(b)
+            except OSError as falha:  # Drive indisponível: tenta de novo na próxima rodada
+                if str(falha) != b.get("erro"):
+                    print(f"  não consegui copiar a versão que segue a bola: {falha}")
+                    b["erro"] = str(falha)
+                return
+            if codigo is None:
+                return
+            b["log"].close()
+            self.bola = None
+            e = self.banco.ler(b["id"])
+            if codigo == 0:
+                self.banco.mudar(b["id"], bola="feito")
+                print(f"Versão que segue a bola: {e['confronto']}, {len(b['entregues'])} clipes prontos.")
+            else:
+                falhas = e.get("bola_falhas", 0) + 1
+                self.banco.mudar(b["id"], bola="erro" if falhas >= 3 else "fazer", bola_falhas=falhas)
+                print(f"Versão que segue a bola: parou em {e['confronto']} (tentativa {falhas} de 3). "
+                      f"Detalhes em {self.banco.dir(b['id']) / 'bola.log'}")
+        if not self.faz_bola:
+            return
+        for e in self.banco.todos():
+            pasta = self.banco.dir(e["id"])
+            if e["estado"] != "pronto" or e.get("bola") != "fazer" or not (pasta / "clipes" / "clipes.json").is_file():
+                continue
+            print(f"Versão que segue a bola: começando {e['confronto']} (uns 2 min por clipe, em segundo plano).")
+            log = open(pasta / "bola.log", "a", encoding="utf-8")
+            p = subprocess.Popen(
+                [str(PYTHON_BOLA), str(SCRIPT_BOLA), str(pasta / "clipes"), "--sumula", str(pasta / "sumula.json")],
+                stdout=log, stderr=subprocess.STDOUT, cwd=RAIZ, env={**os.environ, "PYTHONUTF8": "1"},
+                creationflags=getattr(subprocess, "BELOW_NORMAL_PRIORITY_CLASS", 0))
+            self.bola = {"id": e["id"], "p": p, "log": log, "entregues": set()}
+            return
+
+    def entregar_bola(self, b: dict) -> None:
+        origem = self.banco.dir(b["id"]) / "clipes"
+        destino = self.banco.ler(b["id"]).get("entregue")
+        for arq in origem.rglob("Bola/*.mp4"):
+            rel = arq.relative_to(origem)
+            if rel in b["entregues"]:
+                continue
+            para = Path(destino) / rel if destino else None
+            if para and not (para.is_file() and para.stat().st_size == arq.stat().st_size):
+                para.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(arq, para)
+            b["entregues"].add(rel)
+
+    def parar_bola(self) -> None:
+        """Para o que estiver rodando. Os clipes prontos ficam, e o resto continua depois."""
+        if not self.bola:
+            return
+        b, self.bola = self.bola, None
+        if b["p"].poll() is None:
+            # O python do ambiente abre outro processo, e ele o ffmpeg: tem de parar todos.
+            subprocess.run(["taskkill", "/PID", str(b["p"].pid), "/T", "/F"], capture_output=True)
+            b["p"].wait()
+        b["log"].close()
 
     # ---- a pasta de cada jogo: Jogos/<data hora · modalidade · jogo>/ com súmula, vídeo e Cortes
 
@@ -747,6 +819,9 @@ class Servico:
             # "c2": o documento ganhou a conferência das câmeras; muda a marca para todo jogo publicar de novo.
             marca = (f"c2:{st.st_size}:{st.st_mtime}:{e['estado']}:{e.get('entregue', '')}:{e.get('clipes', 0)}:"
                      f"{e.get('cameras')}:{e.get('mensagem', '')}")
+            bolas = {p.relative_to(pasta / "clipes").as_posix() for p in (pasta / "clipes").rglob("Bola/*.mp4")}
+            if bolas:
+                marca += f":b{len(bolas)}"
             h = dict(e.get("hub") or {})
             if h.get("erro") and agora - h.get("quando", 0) < 300:
                 continue
@@ -778,6 +853,7 @@ class Servico:
                                            info if isinstance(info, list) else [], e.get("mensagem", ""))
                 self.hub.publicar(doc)
                 faltam = sum(1 for c in clipes if not ids.get(c.get("vertical") or c.get("arquivo") or ""))
+                faltam += sum(1 for b in bolas if not ids.get(b))
                 if mudou or faltam != h.get("faltam"):
                     situacao = f"{doc['clipes']} de {doc['lances']} lances com vídeo" if clipes else "sem clipes ainda"
                     print(f"Hub: {e['confronto']} publicado ({situacao}).")
@@ -795,6 +871,10 @@ class Servico:
         try:
             self.publicar_hub()
         except Exception:  # o hub nunca pode parar os cortes
+            traceback.print_exc()
+        try:
+            self.cuidar_da_bola()
+        except Exception:  # nem a versão que segue a bola
             traceback.print_exc()
         arquivos, copiando = self.videos_prontos()
         if copiando:  # espera a cópia acabar, para pegar todas as partes do jogo juntas
@@ -988,6 +1068,7 @@ def main() -> None:
             print(f"Hub de jogos ligado (projeto {servico.hub.projeto}).")
         else:
             print("Hub de jogos desligado: falta a chave do Firebase (...-firebase-adminsdk-....json) nesta pasta.")
+        print("Versão que segue a bola: " + ("ligada." if servico.faz_bola else "desligada (veja o README para instalar)."))
         if servico.endereco:
             print(f"App servido em {base}")
             print(f"Link para instalar no celular: {base}/?chave={servico.chave}")
@@ -996,7 +1077,7 @@ def main() -> None:
         try:
             srv.serve_forever()
         except KeyboardInterrupt:
-            pass
+            servico.parar_bola()
 
 
 if __name__ == "__main__":

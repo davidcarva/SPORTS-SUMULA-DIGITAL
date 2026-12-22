@@ -1,0 +1,6 @@
+# Versão que segue a bola (seguir_bola.py): fica num ambiente à parte, .venv-bola, porque o
+# detector ocupa uns 5 GB e só roda bem em PC com placa NVIDIA. Sem ele, o resto funciona igual.
+--extra-index-url https://download.pytorch.org/whl/cu126
+torch==2.14.1+cu126
+torchvision==0.29.1+cu126
+ultralytics==8.4.253

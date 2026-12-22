@@ -117,7 +117,7 @@ Súmula Digital/                      ← a entrada: súmula e vídeo chegam aqu
     └── 2026-11-23 16h17 · Basquete · Time 1 x Time 2/
         ├── Súmula - Time 1 x Time 2.json
         ├── Vídeo - Time 1 x Time 2.mp4      (o bruto; "(parte 2)"… se forem vários)
-        └── Cortes/                           ← clipes horizontais, Vertical/, galeria
+        └── Cortes/                           ← clipes horizontais, Vertical/, Bola/, galeria
 ```
 
    O programa sabe de qual jogo é o vídeo pelo QR (que leva o código do jogo), e não pelo nome do
@@ -210,22 +210,52 @@ Os clipes e a galeria (`index.html`) ficam em `highlights/<jogo>/`.
 
 Vem do programa **Repositório Cortes** (`formato_vertical.py`). Cada lance ganha um clipe
 1080x1920 na subpasta `Vertical/`. O fundo é o próprio vídeo ampliado e desfocado, e o
-vídeo nítido fica por cima. No instante do lance entra a tarja na cor do time: o lance
-(`+3`, `GOL`, `PONTO`), o atleta, o time e o placar logo depois do lance. No topo ficam o
-jogo e o período. No vôlei, o placar é o do set.
+vídeo nítido fica por cima. O vídeo sai limpo, sem texto.
 
-Lá a legenda sai da transcrição da fala. Aqui o texto sai da própria súmula, então não
-precisa de GPU, de IA nem de chave.
+**Legenda animada (opcional):** com `"legenda": true` no `cortes.json`, no instante do lance entra
+a tarja na cor do time: o lance (`+3`, `GOL`, `PONTO`), o atleta, o time e o placar logo depois
+do lance. No topo ficam o jogo e o período. No vôlei, o placar é o do set. Vale também para a
+versão que segue a bola, e só para os cortes feitos depois da mudança. O texto sai da própria
+súmula, então não precisa de GPU, de IA nem de chave.
 
 O enquadramento muda em `cortes.json`, na pasta do projeto (todos os campos são opcionais):
 
 ```json
-{ "vertical": { "zoom": 1.4, "pan_y": 0.55, "largura": 1.2, "pos_y": 0.42, "preencher": false } }
+{ "vertical": { "zoom": 1.4, "pan_y": 0.55, "largura": 1.2, "pos_y": 0.42, "preencher": false, "legenda": false } }
 ```
 
 - `zoom` recorta o vídeo antes de posicionar e tira teto e arquibancada de cena.
 - `largura` acima de 1 deixa o vídeo maior que a tela; as sobras são cortadas.
 - `preencher: true` tira o desfoque: o vídeo enche a tela e `recorte_x` escolhe qual parte da largura fica.
+
+### Versão que segue a bola
+
+Cada lance pode ganhar mais um vertical, na subpasta `Bola/`: uma janela da altura toda do vídeo
+que desliza atrás da bola, sem passar das bordas (nunca aparece faixa preta). No vôlei o clipe
+começa pouco antes do saque, e depois do ponto a câmera volta para o grupo. No hub é o botão
+**Segue a bola**, que só aparece no lance que tem essa versão.
+
+Precisa de placa NVIDIA e de uns 5 GB, num ambiente à parte. Sem ele, o resto funciona igual:
+
+```bash
+python -m venv .venv-bola
+```
+
+```bash
+.venv-bola\Scripts\python -m pip install -r requirements-bola.txt
+```
+
+O `servidor.py` faz sozinho, em segundo plano, **depois** que os cortes do jogo saíram: uns 2 min
+por clipe. Chegou outro vídeo para cortar, ele para e continua depois. Jogo cortado antes desta
+versão não é refeito sozinho; para fazer à mão:
+
+```bash
+.venv-bola\Scripts\python seguir_bola.py pasta-dos-clipes --sumula sumula.json
+```
+
+Clipe com menos de 600 linhas (vídeo reenviado pelo WhatsApp) é pulado, porque ficaria borrado; e
+também o que já foi filmado em pé e aquele em que a bola não foi vista em jogo. O detector é o YOLO11 da
+Ultralytics, de licença AGPL-3.0: para vender o programa como produto fechado, reveja a licença.
 
 ## Várias câmeras (ângulos)
 

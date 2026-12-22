@@ -662,6 +662,12 @@ def numerar_cameras(gravacoes: list[Gravacao]) -> list[str]:
     return avisos
 
 
+def caminho_bola(arquivo: str) -> str:
+    """Onde fica a versão que segue a bola: 'Câmera 1/006_x.mp4' -> 'Câmera 1/Bola/006_x.mp4'."""
+    p = Path(arquivo)
+    return (p.parent / "Bola" / p.name).as_posix()
+
+
 def assinatura(*partes) -> str:
     """Resume tudo o que define um clipe: se nada mudou, o arquivo antigo serve (não corta de novo)."""
     return hashlib.sha1(json.dumps(partes, ensure_ascii=False, sort_keys=True, default=str).encode()).hexdigest()[:16]
@@ -820,7 +826,7 @@ def main() -> None:
     ap.add_argument("--passo", type=int, default=1,
                     help="analisa 1 a cada N quadros ao ler o QR (padrão 1: todos, para máxima precisão)")
     ap.add_argument("--formato", choices=("original", "vertical", "ambos"), default="ambos",
-                    help="original: o vídeo como foi filmado; vertical: 1080x1920 com a tarja do lance "
+                    help="original: o vídeo como foi filmado; vertical: 1080x1920 "
                          "(story/reels), na subpasta Vertical; ambos (padrão)")
     ap.add_argument("--copiar", action="store_true",
                     help="corta sem recodificar: muito mais rápido, mas o início do clipe vai para o quadro-chave anterior")
@@ -942,10 +948,10 @@ def main() -> None:
             sub_cam = f"Câmera {n}/" if varias else ""
             base = f"{i:03d}_{slug(sumula.time_nome(e.get('time')), 15)}_{slug(quem, 25)}_{slug(oque, 6)}.mp4"
             nome, nome_v = f"{sub_cam}{base}", f"{sub_cam}Vertical/{base}"
-            tarja = sumula.tarja(e, pts - ini, placares)
+            tarja = sumula.tarja(e, pts - ini, placares) if cfg_vertical["legenda"] else None
             arquivo = nome if a.formato != "vertical" else nome_v
             marca = assinatura(identidade[v], round(ini, 3), round(fim, 3), a.formato, a.copiar,
-                               asdict(tarja) if a.formato != "original" else None,
+                               asdict(tarja) if tarja and a.formato != "original" else None,
                                cfg_vertical if a.formato != "original" else None)
             rotulo = f" câm {n}" if varias else ""
             print(f"  [{i:3d}/{len(eventos)}]{rotulo} {sumula.hora(e['t'])} {oque:>5} {quem:<28} "
@@ -959,6 +965,11 @@ def main() -> None:
                 for k, novo in pares:
                     (pasta / novo).parent.mkdir(parents=True, exist_ok=True)
                     shutil.copy2(a.reaproveitar / velho[k], pasta / novo)
+                # A versão que segue a bola (seguir_bola.py) demora: vem junto, se já estava pronta.
+                bola = a.reaproveitar / caminho_bola(velho["arquivo"])
+                if bola.is_file():
+                    (pasta / caminho_bola(arquivo)).parent.mkdir(parents=True, exist_ok=True)
+                    shutil.copy2(bola, pasta / caminho_bola(arquivo))
                 reaproveitados += 1
                 ok = True
             else:
@@ -977,7 +988,7 @@ def main() -> None:
                     "arquivo": arquivo, "quem": quem, "oque": oque, "chave": e.get("jogador") or f"sem-{e.get('time')}",
                     "time": sumula.time_nome(e.get("time")), "time_id": e.get("time") or "",
                     "hora": sumula.hora(e["t"]), "periodo": e.get("periodo", 1),
-                    "inicio_video": fmt_tempo(ini), "video": v.name, "evento": e["id"],
+                    "inicio_video": fmt_tempo(ini), "entra": round(pts - ini, 3), "video": v.name, "evento": e["id"],
                     "camera": n, "assinatura": marca,
                 })
         if not cobriu:
