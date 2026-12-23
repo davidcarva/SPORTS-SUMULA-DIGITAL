@@ -178,6 +178,9 @@ def testar_hub(tmp: Path) -> None:
     sumula = corte.Sumula.ler(arq)
     clipes = [{"evento": f"e{i}", "arquivo": f"Câmera 1/00{i}_a.mp4", "vertical": f"Câmera 1/Vertical/00{i}_a.mp4", "camera": 1} for i in (1, 2)]
     ids = {"Câmera 1/001_a.mp4": "o1", "Câmera 1/Vertical/001_a.mp4": "v1", "Câmera 1/Bola/001_a.mp4": "b1", "Câmera 1/002_a.mp4": "o2"}
+    doc = hub.montar_documento(sumula, "pronto", clipes, ids)
+    conferir(len(doc["sumula"]["eventos"]) == len(sumula.eventos()) and doc["sumula"]["times"] == sumula.dados["times"],
+             "a súmula inteira vai junto, para os atletas")
     lances = [x for j in hub.montar_documento(sumula, "pronto", clipes, ids)["jogadores"] for x in j["lances"]]
     conferir(lances[0].get("b") == "b1" and "b" not in lances[1], "o lance ganha a versão só quando ela existe")
 

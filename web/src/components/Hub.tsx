@@ -7,6 +7,7 @@ import {
   Download,
   Expand,
   ExternalLink,
+  FileText,
   Folder,
   FolderOpen,
   Goal,
@@ -49,7 +50,9 @@ import { Folha } from "./Folha";
 import { FundoLados } from "./FundoLados";
 import { IconeBasquete } from "./IconeBasquete";
 import { Reprodutor } from "./Reprodutor";
-import { GraficosDoJogo } from "./TelaAnalise";
+import { AvisoAtualizacao } from "./Instalacao";
+import { SumulaCompleta } from "./SumulaCompleta";
+import { GraficosDoJogo, SecaoParadas } from "./TelaAnalise";
 
 const ICONE: Record<Modalidade, React.ComponentType<{ className?: string }>> = {
   basquete: IconeBasquete,
@@ -289,7 +292,7 @@ function Abas<T extends string>({
   onTrocar: (v: T) => void;
 }) {
   return (
-    <div className="grid grid-cols-2 border-b border-border" role="tablist">
+    <div className="grid border-b border-border" style={{ gridTemplateColumns: `repeat(${opcoes.length}, minmax(0, 1fr))` }} role="tablist">
       {opcoes.map(([q, rotulo, Icone]) => (
         <button
           key={q}
@@ -575,7 +578,7 @@ function HubJogo({ id, jogadorInicial }: { id: string; jogadorInicial: string | 
   const [erro, setErro] = useState("");
   const [aberto, setAberto] = useState<{ id: string; i: number } | null>(jogadorInicial ? { id: jogadorInicial, i: 0 } : null);
   const [aviso, setAviso] = useState("");
-  const [parte, setParte] = useState<"jogadores" | "graficos">("jogadores");
+  const [parte, setParte] = useState<"jogadores" | "graficos" | "sumula">("jogadores");
   const comoSumula = useMemo(() => (jogo ? jogoDoHub(jogo) : null), [jogo]);
 
   const carregar = useCallback(() => {
@@ -663,15 +666,21 @@ function HubJogo({ id, jogadorInicial }: { id: string; jogadorInicial: string | 
             onTrocar={setParte}
             opcoes={[
               ["jogadores", "Jogadores", Users],
-              ["graficos", "Gráficos do jogo", ChartColumn],
+              ["graficos", "Gráficos", ChartColumn],
+              ...(jogo.sumula ? [["sumula", "Súmula", FileText] as ["sumula", string, typeof FileText]] : []),
             ]}
           />
 
           {parte === "graficos" && comoSumula && (
             <div className="flex flex-col gap-6 pt-2">
-              <GraficosDoJogo jogo={comoSumula} />
+              <GraficosDoJogo
+                jogo={comoSumula}
+                paradas={comoSumula.eventos.some((e) => e.tipo === "pausa") ? <SecaoParadas jogo={comoSumula} /> : undefined}
+              />
             </div>
           )}
+
+          {parte === "sumula" && jogo.sumula && <SumulaCompleta jogo={jogo.sumula} onAviso={setAviso} />}
 
           {parte === "jogadores" && (
             <p className="font-display-reta text-[11px] text-muted-foreground">Toque no seu nome para ver os seus vídeos e o seu desempenho</p>
@@ -708,6 +717,7 @@ export function Hub() {
   const id = partes[1] ? decodeURIComponent(partes[1]) : null;
   return (
     <MotionConfig reducedMotion="user">
+      <AvisoAtualizacao jogo={null} />
       {id ? <HubJogo key={id} id={id} jogadorInicial={url.searchParams.get("j")} /> : <HubLista />}
     </MotionConfig>
   );

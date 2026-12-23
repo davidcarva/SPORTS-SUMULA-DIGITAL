@@ -171,6 +171,9 @@ def montar_documento(sumula: corte.Sumula, estado: str, clipes: list[dict], ids:
         "cortados": len({c["evento"] for c in clipes} & {e["id"] for e in lances}),
         "ignorados": sum(1 for x in info or [] if x.get("outro_jogo")),
         "mensagem": mensagem,
+        # A súmula inteira, para os atletas verem tudo (faltas, paradas, lance a lance, PDF). Sem o que
+        # o mesário apagou: foi erro de marcação.
+        "sumula": {**d, "eventos": eventos, "jogo": {**jogo, "encerrado_em": fim}},
         "atualizado": int(time.time() * 1000),
     }
 

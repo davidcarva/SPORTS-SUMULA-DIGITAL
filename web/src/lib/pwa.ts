@@ -45,7 +45,23 @@ export async function instalar() {
 export const atualizar = () => aplicar?.(true);
 
 export function iniciarPWA() {
-  aplicar = registerSW({ onNeedRefresh: () => mudar({ atualizacao: true }) });
+  aplicar = registerSW({
+    onNeedRefresh: () => mudar({ atualizacao: true }),
+    // O navegador só procura versão nova quando a página abre. Instalado no celular, o app fica dias em
+    // segundo plano e volta sem abrir de novo: procura também quando ele volta para a tela.
+    onRegisteredSW: (_, registro) => {
+      if (!registro) return;
+      let ultima = Date.now();
+      const procurar = () => {
+        if (document.visibilityState !== "visible" || Date.now() - ultima < 60_000) return;
+        ultima = Date.now();
+        registro.update().catch(() => {}); // sem internet: tenta na próxima
+      };
+      document.addEventListener("visibilitychange", procurar);
+      window.addEventListener("online", procurar);
+      setInterval(procurar, 15 * 60_000);
+    },
+  });
   // Pede ao sistema para não apagar as súmulas quando faltar espaço no aparelho.
   navigator.storage?.persist?.().catch(() => {});
   window.addEventListener("beforeinstallprompt", (e) => {

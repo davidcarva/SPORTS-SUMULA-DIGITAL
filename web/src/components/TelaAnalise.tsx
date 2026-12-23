@@ -256,7 +256,19 @@ function Cestinhas({ jogo }: { jogo: Jogo }) {
   );
 }
 
-/** Os gráficos que também aparecem no hub, para os jogadores. `paradas` só na súmula: o hub não as recebe. */
+/** As paradas do jogo, com o título. */
+export function SecaoParadas({ jogo }: { jogo: Jogo }) {
+  return (
+    <motion.section {...entrada}>
+      <TituloSecao extra={<span className="font-display-reta text-[10px] text-muted-foreground">tempos, lesões, arbitragem</span>}>
+        Paradas
+      </TituloSecao>
+      <Paralisacoes jogo={jogo} />
+    </motion.section>
+  );
+}
+
+/** Os gráficos que também aparecem no hub, para os jogadores. `paradas` entra só quando há o que mostrar. */
 export function GraficosDoJogo({ jogo, paradas }: { jogo: Jogo; paradas?: ReactNode }) {
   return (
     <>
@@ -294,14 +306,7 @@ export function TelaAnalise({ jogo }: { jogo: Jogo }) {
     <div className="flex flex-col gap-6">
       <GraficosDoJogo
         jogo={jogo}
-        paradas={
-          <motion.section {...entrada}>
-            <TituloSecao extra={<span className="font-display-reta text-[10px] text-muted-foreground">tempos, lesões, arbitragem</span>}>
-              Paradas
-            </TituloSecao>
-            <Paralisacoes jogo={jogo} />
-          </motion.section>
-        }
+        paradas={<SecaoParadas jogo={jogo} />}
       />
 
       <motion.section {...entrada}>

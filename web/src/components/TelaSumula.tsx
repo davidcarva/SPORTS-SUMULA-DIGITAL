@@ -129,7 +129,7 @@ function QuadroTime({ jogo, t }: { jogo: Jogo; t: TimeId }) {
   );
 }
 
-function Story({ jogo, onAviso }: { jogo: Jogo; onAviso: (t: string) => void }) {
+export function Story({ jogo, onAviso }: { jogo: Jogo; onAviso: (t: string) => void }) {
   const ganhou = vencedor(jogo);
   const [time, setTime] = useState<TimeId>(ganhou ?? "A");
   const [titulo, setTitulo] = useState(ganhou ? "Vitória" : "Súmula");
@@ -381,49 +381,56 @@ function Limites({ jogo }: { jogo: Jogo }) {
   );
 }
 
-export function TelaSumula({ jogo, onAviso }: { jogo: Jogo; onAviso: (t: string) => void }) {
-  const info = infoPadrao(jogo);
+/** PDF e os quadros dos dois times. Só leitura: o hub mostra os mesmos aos atletas. */
+export function QuadrosDaSumula({ jogo, onAviso }: { jogo: Jogo; onAviso: (t: string) => void }) {
   const [gerando, setGerando] = useState(false);
   const nPer = totalPeriodos(jogo);
+  return (
+    <section>
+      <TituloSecao>Súmula</TituloSecao>
+      <Botao
+        variante="cor"
+        cor="var(--neon-orange)"
+        className="mb-3 w-full py-4 text-base text-white"
+        disabled={gerando}
+        onClick={async () => {
+          setGerando(true);
+          try {
+            await baixarPDF(jogo);
+          } catch {
+            onAviso("Não consegui gerar o PDF.");
+          }
+          setGerando(false);
+        }}
+      >
+        <FileText className="h-5 w-5" /> {gerando ? "Gerando…" : "Baixar súmula em PDF"}
+      </Botao>
+      <div className="flex flex-col gap-3">
+        {TIMES.map((t) => (
+          <QuadroTime key={t} jogo={jogo} t={t} />
+        ))}
+      </div>
+      <div className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[11px] text-muted-foreground">
+        <span className="font-display-reta">{regras(jogo).nomePeriodos}</span>
+        {Array.from({ length: nPer }, (_, i) => (
+          <span key={i} className="flex items-center gap-1">
+            <span className="h-3 w-3" style={{ background: corQuarto(i + 1) }} />
+            {nomePeriodo(jogo, i + 1, true)}
+          </span>
+        ))}
+        <span className="font-display-reta">{regras(jogo).coletivas ? "Faltas" : "Cartões"}</span>
+        <span>{regras(jogo).faltas.map((f) => `${f} ${NOMES_FALTA[f].toLowerCase()}`).join(" · ")}</span>
+      </div>
+    </section>
+  );
+}
+
+export function TelaSumula({ jogo, onAviso }: { jogo: Jogo; onAviso: (t: string) => void }) {
+  const info = infoPadrao(jogo);
 
   return (
     <div className="flex flex-col gap-6">
-      <section>
-        <TituloSecao>Súmula</TituloSecao>
-        <Botao
-          variante="cor"
-          cor="var(--neon-orange)"
-          className="mb-3 w-full py-4 text-base text-white"
-          disabled={gerando}
-          onClick={async () => {
-            setGerando(true);
-            try {
-              await baixarPDF(jogo);
-            } catch {
-              onAviso("Não consegui gerar o PDF.");
-            }
-            setGerando(false);
-          }}
-        >
-          <FileText className="h-5 w-5" /> {gerando ? "Gerando…" : "Baixar súmula em PDF"}
-        </Botao>
-        <div className="flex flex-col gap-3">
-          {TIMES.map((t) => (
-            <QuadroTime key={t} jogo={jogo} t={t} />
-          ))}
-        </div>
-        <div className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[11px] text-muted-foreground">
-          <span className="font-display-reta">{regras(jogo).nomePeriodos}</span>
-          {Array.from({ length: nPer }, (_, i) => (
-            <span key={i} className="flex items-center gap-1">
-              <span className="h-3 w-3" style={{ background: corQuarto(i + 1) }} />
-              {nomePeriodo(jogo, i + 1, true)}
-            </span>
-          ))}
-          <span className="font-display-reta">{regras(jogo).coletivas ? "Faltas" : "Cartões"}</span>
-          <span>{regras(jogo).faltas.map((f) => `${f} ${NOMES_FALTA[f].toLowerCase()}`).join(" · ")}</span>
-        </div>
-      </section>
+      <QuadrosDaSumula jogo={jogo} onAviso={onAviso} />
 
       <section>
         <TituloSecao>Story do jogo</TituloSecao>

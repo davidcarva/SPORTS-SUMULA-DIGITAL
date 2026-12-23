@@ -75,6 +75,7 @@ export function desempenhoNaSumula(jogo: Jogo, jogador: string): Desempenho {
 
 /** O jogo do hub no formato da súmula, para os mesmos gráficos do app. Só leitura: nada disto é gravado. */
 export function jogoDoHub(h: JogoHub): Jogo {
+  if (h.sumula) return h.sumula;
   const evento = (e: Partial<Evento> & Pick<Evento, "id" | "tipo" | "t">): Evento => ({
     t_confirmado: e.t, time: null, jogador: null, valor: 0, periodo: 1, removido: false, ...e,
   });
@@ -102,6 +103,7 @@ export function jogoDoHub(h: JogoHub): Jogo {
 }
 
 export function desempenhoNoHub(jogo: JogoHub, jogador: string): Desempenho {
+  if (jogo.sumula && !jogador.startsWith("sem-")) return desempenhoNaSumula(jogo.sumula, jogador);
   const lances = jogo.jogadores.flatMap((j) =>
     j.lances.map((l) => ({ id: l.id, t: l.t, p: l.p, time: j.time, jogador: j.id, tipo: (l.valor ? "ponto" : "lance") as LanceNoJogo["tipo"], valor: l.valor })),
   );

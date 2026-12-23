@@ -1,4 +1,5 @@
 import type { Modalidade } from "./regras";
+import type { Jogo } from "./tipos";
 
 /**
  * Hub de jogos: lê do Firestore (coleção "jogos", só leitura pública) os jogos que o programa do PC
@@ -89,6 +90,8 @@ export interface JogoHub extends ResumoHub {
   cortados?: number;
   /** Vídeos deixados de lado por terem o QR de outro jogo. */
   ignorados?: number;
+  /** A súmula inteira (faltas, paradas, dados da partida). Jogo publicado por programa antigo não tem. */
+  sumula?: Jogo;
   /** Motivo, quando não deu para cortar. */
   mensagem?: string;
 }

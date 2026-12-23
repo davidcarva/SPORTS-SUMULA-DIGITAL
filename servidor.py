@@ -816,8 +816,8 @@ class Servico:
             if not arq.is_file():
                 continue
             st = arq.stat()
-            # "c2": o documento ganhou a conferência das câmeras; muda a marca para todo jogo publicar de novo.
-            marca = (f"c2:{st.st_size}:{st.st_mtime}:{e['estado']}:{e.get('entregue', '')}:{e.get('clipes', 0)}:"
+            # "c3": o documento ganhou a súmula inteira; muda a marca para todo jogo publicar de novo.
+            marca = (f"c3:{st.st_size}:{st.st_mtime}:{e['estado']}:{e.get('entregue', '')}:{e.get('clipes', 0)}:"
                      f"{e.get('cameras')}:{e.get('mensagem', '')}")
             bolas = {p.relative_to(pasta / "clipes").as_posix() for p in (pasta / "clipes").rglob("Bola/*.mp4")}
             if bolas:
