@@ -1,16 +1,20 @@
 import { curveStep, curveStepAfter } from "d3-shape";
-import { Crown, Flame, Repeat, Scale, TrendingUp } from "lucide-react";
+import { ChevronRight, Crown, Flame, Repeat, Scale, TrendingUp } from "lucide-react";
 import { motion } from "motion/react";
-import type { ReactNode } from "react";
+import { type ReactNode, useState } from "react";
+import { createPortal } from "react-dom";
 import { Area, AreaChart } from "@/components/charts/area-chart";
 import { Grid } from "@/components/charts/grid";
 import { ChartTooltip, TooltipContent } from "@/components/charts/tooltip";
 import { XAxis } from "@/components/charts/x-axis";
+import { desempenhoNaSumula } from "@/lib/desempenho";
 import { atletas, destaques, fluxo, nomePeriodo, placar, porPeriodo } from "@/lib/estatisticas";
 import { regras } from "@/lib/regras";
 import { horaCurta } from "@/lib/tempo";
 import type { Jogo, TimeId } from "@/lib/tipos";
 import { Cartao, Selo, TituloSecao } from "./arena";
+import { DesempenhoJogador } from "./DesempenhoJogador";
+import { Folha } from "./Folha";
 import { Paralisacoes } from "./Paralisacoes";
 
 const entrada = {
@@ -59,6 +63,7 @@ function GraficoFluxo({ jogo }: { jogo: Jogo }) {
 
 function GraficoQuartos({ jogo }: { jogo: Jogo }) {
   const linhas = porPeriodo(jogo);
+  if (linhas.length < 2 && jogo.jogo.encerrado_em) return null; // acabou com um só: não há o que comparar
   if (linhas.length < 2) return <Vazio>O comparativo aparece a partir do {nomePeriodo(jogo, 2)}.</Vazio>;
   // O gráfico é de série temporal: cada quarto vira um "dia" e o rótulo mostra o quarto.
   const dados = linhas.map((l) => ({ date: new Date(2000, 0, l.periodo), A: l.A, B: l.B }));
@@ -174,10 +179,13 @@ function Destaques({ jogo }: { jogo: Jogo }) {
 }
 
 function Cestinhas({ jogo }: { jogo: Jogo }) {
+  const [aberto, setAberto] = useState<string | null>(null);
   const lista = atletas(jogo).filter((l) => l.pontos > 0 || l.lances > 0);
   if (!lista.length) return <Vazio>Nenhum ponto registrado ainda.</Vazio>;
   const max = Math.max(...lista.map((l) => l.pontos), 1);
+  const visto = lista.find((l) => l.jogador.id === aberto);
   return (
+    <>
     <ol className="flex flex-col gap-2">
       {lista.map((l, i) => {
         const cor = jogo.times[l.time].cor;
@@ -188,7 +196,13 @@ function Cestinhas({ jogo }: { jogo: Jogo }) {
             initial={{ opacity: 0, x: -16 }}
             animate={{ opacity: 1, x: 0 }}
             transition={{ delay: i * 0.03, type: "spring", stiffness: 380, damping: 30 }}
-            className="chanfro chanfro-sm relative flex items-center gap-3 overflow-hidden bg-card px-3 py-2"
+            className="chanfro chanfro-sm overflow-hidden bg-card"
+          >
+          <button
+            type="button"
+            onClick={() => setAberto(l.jogador.id)}
+            aria-label={`Ver ${l.jogador.nome} por ${regras(jogo).umPeriodo}`}
+            className="relative flex w-full items-center gap-3 px-3 py-2 text-left"
           >
             <motion.span
               className="absolute inset-y-0 left-0 opacity-20"
@@ -211,16 +225,41 @@ function Cestinhas({ jogo }: { jogo: Jogo }) {
             <div className="relative font-display text-3xl" style={{ color: cor }}>
               {l.pontos}
             </div>
+            <ChevronRight className="relative h-4 w-4 shrink-0 text-muted-foreground" />
+          </button>
           </motion.li>
         );
       })}
     </ol>
+    {/* Fora da aba: ela tem filtro, e a folha ficaria presa dentro dela em vez de na tela. */}
+    {createPortal(
+      <Folha aberta={!!visto} onFechar={() => setAberto(null)}>
+        {visto && (
+          <div className="flex flex-col gap-4">
+            <div className="flex items-center gap-3">
+              <Selo cor={jogo.times[visto.time].cor} className="h-12 w-12 shrink-0 text-xl">
+                {visto.jogador.numero || "–"}
+              </Selo>
+              <div className="min-w-0 flex-1">
+                <p className="truncate font-display-reta text-[11px] text-muted-foreground">{jogo.times[visto.time].nome}</p>
+                <h2 className="truncate font-display text-3xl leading-none">{visto.jogador.nome}</h2>
+              </div>
+              <span className="shrink-0 font-display text-3xl">{regras(jogo).abrev(visto.pontos)}</span>
+            </div>
+            <DesempenhoJogador dados={desempenhoNaSumula(jogo, visto.jogador.id)} modalidade={regras(jogo).id} times={jogo.times} />
+          </div>
+        )}
+      </Folha>,
+      document.body,
+    )}
+    </>
   );
 }
 
-export function TelaAnalise({ jogo }: { jogo: Jogo }) {
+/** Os gráficos que também aparecem no hub, para os jogadores. `paradas` só na súmula: o hub não as recebe. */
+export function GraficosDoJogo({ jogo, paradas }: { jogo: Jogo; paradas?: ReactNode }) {
   return (
-    <div className="flex flex-col gap-6">
+    <>
       <motion.section {...entrada}>
         <TituloSecao>{`${regras(jogo).id === "futsal" ? "Gols" : "Pontos"} por ${regras(jogo).umPeriodo}`}</TituloSecao>
         <Cartao cor={jogo.times.A.cor} cor2={jogo.times.B.cor} miolo="p-3">
@@ -240,20 +279,33 @@ export function TelaAnalise({ jogo }: { jogo: Jogo }) {
         </Cartao>
       </motion.section>
 
-      <motion.section {...entrada}>
-        <TituloSecao extra={<span className="font-display-reta text-[10px] text-muted-foreground">tempos, lesões, arbitragem</span>}>
-          Paradas
-        </TituloSecao>
-        <Paralisacoes jogo={jogo} />
-      </motion.section>
+      {paradas}
 
       <section>
         <TituloSecao>Destaques</TituloSecao>
         <Destaques jogo={jogo} />
       </section>
+    </>
+  );
+}
+
+export function TelaAnalise({ jogo }: { jogo: Jogo }) {
+  return (
+    <div className="flex flex-col gap-6">
+      <GraficosDoJogo
+        jogo={jogo}
+        paradas={
+          <motion.section {...entrada}>
+            <TituloSecao extra={<span className="font-display-reta text-[10px] text-muted-foreground">tempos, lesões, arbitragem</span>}>
+              Paradas
+            </TituloSecao>
+            <Paralisacoes jogo={jogo} />
+          </motion.section>
+        }
+      />
 
       <motion.section {...entrada}>
-        <TituloSecao>{{ basquete: "Cestinhas", futsal: "Artilheiros", volei: "Quem mais pontuou" }[regras(jogo).id]}</TituloSecao>
+        <TituloSecao extra={<span className="font-display-reta text-[10px] text-muted-foreground">toque para ver por {regras(jogo).umPeriodo}</span>}>{{ basquete: "Cestinhas", futsal: "Artilheiros", volei: "Quem mais pontuou" }[regras(jogo).id]}</TituloSecao>
         <Cestinhas jogo={jogo} />
       </motion.section>
     </div>

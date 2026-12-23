@@ -1,4 +1,5 @@
 import {
+  ChartColumn,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
@@ -14,6 +15,7 @@ import {
   RectangleVertical,
   RefreshCw,
   Share2,
+  Users,
   Video,
   Volleyball,
 } from "lucide-react";
@@ -33,6 +35,7 @@ import {
   type ResumoHub,
   rotuloPontos,
 } from "@/lib/hub";
+import { desempenhoNoHub, jogoDoHub } from "@/lib/desempenho";
 import type { Modalidade } from "@/lib/regras";
 import { REGRAS } from "@/lib/regras";
 import { ir, useEndereco } from "@/lib/rota";
@@ -40,11 +43,13 @@ import { corQuarto } from "@/lib/tipos";
 import { textoSobre } from "@/lib/cor";
 import { Cartao, Selo } from "./arena";
 import { ConferenciaPC } from "./Conferencia";
+import { DesempenhoJogador } from "./DesempenhoJogador";
 import { Destaque } from "./Destaque";
 import { Folha } from "./Folha";
 import { FundoLados } from "./FundoLados";
 import { IconeBasquete } from "./IconeBasquete";
 import { Reprodutor } from "./Reprodutor";
+import { GraficosDoJogo } from "./TelaAnalise";
 
 const ICONE: Record<Modalidade, React.ComponentType<{ className?: string }>> = {
   basquete: IconeBasquete,
@@ -274,6 +279,35 @@ function LinhaJogador({ j, cor, modalidade, onAbrir }: { j: JogadorHub; cor: str
   );
 }
 
+function Abas<T extends string>({
+  valor,
+  opcoes,
+  onTrocar,
+}: {
+  valor: T;
+  opcoes: [T, string, React.ComponentType<{ className?: string }>][];
+  onTrocar: (v: T) => void;
+}) {
+  return (
+    <div className="grid grid-cols-2 border-b border-border" role="tablist">
+      {opcoes.map(([q, rotulo, Icone]) => (
+        <button
+          key={q}
+          type="button"
+          role="tab"
+          aria-selected={valor === q}
+          onClick={() => onTrocar(q)}
+          className={`-mb-px flex h-11 items-center justify-center gap-1.5 border-b-2 font-display-reta text-sm ${
+            valor === q ? "border-foreground" : "border-transparent text-muted-foreground"
+          }`}
+        >
+          <Icone className="h-4 w-4" /> {rotulo}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 /** Vertical (para story/reels), horizontal (como foi filmado) ou a câmera que segue a bola. */
 type Formato = "vertical" | "horizontal" | "bola";
 const CHAVE_FORMATO = "sumula-digital:hub-formato";
@@ -300,10 +334,14 @@ function FolhaJogador({ jogo, jogador, inicial, onFechar }: { jogo: JogoHub; jog
   const [baixando, setBaixando] = useState<Formato | null>(null);
   // A câmera escolhida vale para todos os lances; lance que ela não filmou mostra a primeira.
   const [camera, setCamera] = useState<number | null>(null);
+  const [parte, setParte] = useState<"videos" | "desempenho">("videos");
   const caixaVideo = useRef<HTMLDivElement>(null);
   // iPhone não deixa pôr uma caixa em tela cheia; lá o botão some (o player do Drive tem o dele).
   const podeTelaCheia = typeof document !== "undefined" && !!document.fullscreenEnabled;
-  useEffect(() => setI(inicial), [inicial, jogador?.id]);
+  useEffect(() => {
+    setI(inicial);
+    setParte("videos");
+  }, [inicial, jogador?.id]);
   const time = jogador ? jogo.times[jogador.time] : null;
   const lance = jogador?.lances[i];
   const angulos = lance?.a ?? [];
@@ -346,6 +384,19 @@ function FolhaJogador({ jogo, jogador, inicial, onFechar }: { jogo: JogoHub; jog
             </div>
           </div>
 
+          <Abas
+            valor={parte}
+            onTrocar={setParte}
+            opcoes={[
+              ["videos", "Vídeos", Video],
+              ["desempenho", `Por ${REGRAS[jogo.modalidade].umPeriodo}`, ChartColumn],
+            ]}
+          />
+
+          {parte === "desempenho" ? (
+            <DesempenhoJogador dados={desempenhoNoHub(jogo, jogador.id)} modalidade={jogo.modalidade} times={jogo.times} />
+          ) : (
+          <>
           <div
             className={`grid gap-1 bg-secondary p-1 chanfro chanfro-sm ${formatos.length > 2 ? "grid-cols-3" : "grid-cols-2"}`}
             role="radiogroup"
@@ -511,6 +562,8 @@ function FolhaJogador({ jogo, jogador, inicial, onFechar }: { jogo: JogoHub; jog
             </button>
           </div>
           {aviso && <p className="text-center text-xs text-muted-foreground">{aviso}</p>}
+          </>
+          )}
         </div>
       )}
     </Folha>
@@ -522,6 +575,8 @@ function HubJogo({ id, jogadorInicial }: { id: string; jogadorInicial: string | 
   const [erro, setErro] = useState("");
   const [aberto, setAberto] = useState<{ id: string; i: number } | null>(jogadorInicial ? { id: jogadorInicial, i: 0 } : null);
   const [aviso, setAviso] = useState("");
+  const [parte, setParte] = useState<"jogadores" | "graficos">("jogadores");
+  const comoSumula = useMemo(() => (jogo ? jogoDoHub(jogo) : null), [jogo]);
 
   const carregar = useCallback(() => {
     setErro("");
@@ -603,9 +658,26 @@ function HubJogo({ id, jogadorInicial }: { id: string; jogadorInicial: string | 
             <ConferenciaPC jogo={jogo} />
           </header>
 
-          <p className="font-display-reta text-[11px] text-muted-foreground">Toque no seu nome para ver os seus lances</p>
+          <Abas
+            valor={parte}
+            onTrocar={setParte}
+            opcoes={[
+              ["jogadores", "Jogadores", Users],
+              ["graficos", "Gráficos do jogo", ChartColumn],
+            ]}
+          />
 
-          {(["A", "B"] as const).map((t) => {
+          {parte === "graficos" && comoSumula && (
+            <div className="flex flex-col gap-6 pt-2">
+              <GraficosDoJogo jogo={comoSumula} />
+            </div>
+          )}
+
+          {parte === "jogadores" && (
+            <p className="font-display-reta text-[11px] text-muted-foreground">Toque no seu nome para ver os seus vídeos e o seu desempenho</p>
+          )}
+
+          {parte === "jogadores" && (["A", "B"] as const).map((t) => {
             const tm = jogo.times[t];
             const lista = jogo.jogadores.filter((x) => x.time === t);
             return (
