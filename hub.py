@@ -211,7 +211,10 @@ class Hub:
         import google.auth.transport.requests as gtr
 
         if not self.cred.valid:
-            self.cred.refresh(gtr.Request())
+            try:
+                self.cred.refresh(gtr.Request())
+            except Exception as erro:  # internet caiu: tenta de novo na próxima rodada
+                raise ErroHub(f"sem conexão com o Google ({type(erro).__name__})") from erro
         return {"Authorization": f"Bearer {self.cred.token}"}
 
     def _checar(self, r: requests.Response, o_que: str) -> dict:

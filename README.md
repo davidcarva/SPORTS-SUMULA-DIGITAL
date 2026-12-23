@@ -147,6 +147,11 @@ jogo, cada jogador aparece com um pontinho por lance (cor = período). Tocou no 
 com o vídeo vertical de cada lance, que toca pelo player do Google Drive, com Baixar e Enviar.
 O link `…/hub/<jogo>?j=<jogador>` abre direto nos lances de uma pessoa.
 
+Quem liga e para tudo é o **Painel de Cortes** (dois cliques em `Painel de Cortes.cmd`), uma janela
+com os botões **Ligar** e **Parar** e o andamento de cada jogo. Cortar lê o vídeo inteiro pelo Google
+Drive, o que usa bastante internet: com **Cortar os vídeos novos** desmarcado, o programa só mantém o
+hub em dia. O `iniciar_servidor.cmd` continua servindo para quem prefere o terminal.
+
 Quem publica é o `servidor.py` (módulo `hub.py`):
 
 1. assim que a súmula chega, o jogo entra no hub com o placar e os pontos ("vídeos sendo preparados");

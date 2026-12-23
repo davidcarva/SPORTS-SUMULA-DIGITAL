@@ -876,6 +876,8 @@ class Servico:
             self.cuidar_da_bola()
         except Exception:  # nem a versão que segue a bola
             traceback.print_exc()
+        if os.environ.get("SUMULA_SEM_CORTE"):  # painel com "Cortar" desligado: só mantém o hub em dia
+            return
         arquivos, copiando = self.videos_prontos()
         if copiando:  # espera a cópia acabar, para pegar todas as partes do jogo juntas
             return
